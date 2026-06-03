@@ -32,3 +32,6 @@ android/
 *.sw?
 .DS_Store
 Thumbs.db
+
+# Kiro MCP config (contains PAT token)
+.kiro/settings/mcp.json

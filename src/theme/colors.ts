@@ -9,4 +9,4 @@ export const colors = {
   border: '#D1D5DB',
   error: '#EF4444',
   success: '#10B981',
-};
+} as const;

@@ -9,6 +9,7 @@ export interface User {
   kelas_id?: string;
   kelas_ids?: string[]; // Untuk dosen yang mengajar beberapa kelas sekaligus
   matkul_ids?: string[]; // Untuk dosen yang mengampu beberapa mata kuliah sekaligus
+  avatar_url?: string | null; // URL foto profil (disimpan di Supabase Storage bucket avatars)
 }
 
 export interface Matkul {
@@ -47,9 +48,12 @@ export interface Absen {
 
 export interface Tugas {
   id: string;
-  jadwal_id: string;
+  jadwal_id?: string; // deprecated, kept for backward compat
+  matkul_id: string;
+  kelas_id: string;
   judul: string;
   deskripsi: string;
   tenggat_waktu: string;
   file_url?: string;
+  dilihat_oleh?: string[];
 }

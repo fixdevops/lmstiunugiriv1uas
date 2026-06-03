@@ -1,515 +1,156 @@
-import React from 'react';
-import { 
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, 
-  Dimensions, Platform, StatusBar, SafeAreaView 
+import React, { useCallback, useState } from 'react';
+import {
+  View, Text, StyleSheet, TouchableOpacity,
+  ScrollView, Platform, StatusBar,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import { useFocusEffect } from '@react-navigation/native';
 import { useSupabase } from '../../context/SupabaseContext';
-import { mockDosen, mockMahasiswa, mockKelas, mockMatkul } from '../../data/mockData';
+import { fetchKelas, fetchMatkul, fetchProfilesByRole } from '../../services/lmsApi';
+import { useRealtimeRefresh } from '../../hooks/useRealtimeRefresh';
+import { outerContainerStyle, innerContainerStyle } from '../../utils/responsive';
+import AdminScreenHeader from '../../components/AdminScreenHeader';
 
-const { width } = Dimensions.get('window');
+const PRIMARY = '#10B981';
 
 const AdminDashboard = ({ navigation }: any) => {
-  const { user, logout } = useSupabase();
+  const { user } = useSupabase();
+  const [stats, setStats] = useState({ mahasiswa: 0, dosen: 0, kelas: 0, matkul: 0 });
+
+  const loadStats = useCallback(async () => {
+    try {
+      const [mhs, dosen, kelas, matkul] = await Promise.all([
+        fetchProfilesByRole('mahasiswa'),
+        fetchProfilesByRole('dosen'),
+        fetchKelas(),
+        fetchMatkul(),
+      ]);
+      setStats({
+        mahasiswa: mhs.length,
+        dosen: dosen.length,
+        kelas: kelas.length,
+        matkul: matkul.length,
+      });
+    } catch { /* keep previous */ }
+  }, []);
+
+  useFocusEffect(useCallback(() => { loadStats(); }, [loadStats]));
+  useRealtimeRefresh(['profiles', 'kelas', 'matkul'], loadStats);
+
+  const statsData = [
+    { value: stats.mahasiswa, label: 'Mahasiswa' },
+    { value: stats.dosen,     label: 'Dosen'     },
+    { value: stats.kelas,     label: 'Kelas'     },
+    { value: stats.matkul,    label: 'Matkul'    },
+  ];
+
+  const menuItems = [
+    { id: 1, title: 'Manajemen User'    },
+    { id: 2, title: 'Data Mahasiswa'    },
+    { id: 7, title: 'Data Dosen'        },
+    { id: 3, title: 'Kelas & Matkul'   },
+    { id: 4, title: 'Jadwal Kuliah'     },
+    { id: 5, title: 'Pengumuman'        },
+    { id: 6, title: 'Kelola Banner'     },
+  ];
 
   const handleMenuPress = (id: number) => {
-    switch(id) {
-      case 1: navigation.navigate('UsersAdmin'); break;
-      case 2: navigation.navigate('UsersAdmin'); break;
-      case 3: navigation.navigate('PenugasanDosenAdmin'); break;
-      case 4: navigation.navigate('MatkulAdmin'); break;
-      case 5: navigation.navigate('ActionAdmin'); break;
-      default: break;
+    switch (id) {
+      case 1: navigation.navigate('UsersAdmin');              break;
+      case 2: navigation.navigate('ManajemenMahasiswaAdmin'); break;
+      case 7: navigation.navigate('ManajemenDosenAdmin');     break;
+      case 3: navigation.navigate('ManajemenKelasAdmin');     break;
+      case 4: navigation.navigate('ManajemenJadwalAdmin');    break;
+      case 5: navigation.navigate('PengumumanAdmin');         break;
+      case 6: navigation.navigate('ManajemenBannerAdmin');    break;
     }
   };
 
-  const menuItems = [
-    { id: 1, title: 'Data Dosen', icon: 'person' },
-    { id: 2, title: 'Mahasiswa', icon: 'people' },
-    { id: 3, title: 'Jadwal Kuliah', icon: 'calendar' },
-    { id: 4, title: 'Kelas & Matkul', icon: 'book' },
-    { id: 5, title: 'Pengumuman', icon: 'megaphone' },
-    { id: 6, title: 'Laporan', icon: 'document-text' },
-  ];
-
-  const statsData = [
-    { value: mockMahasiswa.length, label: 'Mahasiswa Aktif', icon: 'people', color: '#22C55E' },
-    { value: mockDosen.length, label: 'Dosen', icon: 'person', color: '#3B82F6' },
-    { value: mockKelas.length, label: 'Kelas', icon: 'home', color: '#A855F7' },
-  ];
-
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#16A34A" />
-      
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerContent}>
-          <Text style={styles.headerSubtitle}>ADMIN PANEL</Text>
-          <Text style={styles.headerTitle}>Dashboard</Text>
-        </View>
-        <TouchableOpacity style={styles.avatarButton}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>A</Text>
-          </View>
-        </TouchableOpacity>
-      </View>
+    <View style={outerContainerStyle as any}>
+      <View style={[innerContainerStyle as any, { flex: 1, backgroundColor: '#F5F5F5' }]}>
+        <StatusBar barStyle="light-content" backgroundColor={PRIMARY} />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        
-        {/* Statistics Section */}
-        <View style={styles.statsSection}>
-          <Text style={styles.sectionLabel}>Statistics</Text>
-          <View style={styles.statsGrid}>
-            {statsData.map((stat, index) => (
-              <View key={index} style={styles.statCard}>
-                <View style={[styles.statIconContainer, { backgroundColor: `${stat.color}15` }]}>
-                  <Ionicons name={stat.icon as any} size={24} color={stat.color} />
+        {/* ── Header hijau ──────────────────────────────────────────── */}
+        <AdminScreenHeader
+          title={user?.name?.toUpperCase() ?? 'ADMINISTRATOR'}
+          subtitle="Selamat datang"
+        />
+
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+
+          {/* ── Data Ikhtisar ─────────────────────────────────────────── */}
+          <Text style={styles.sectionTitle}>Data Ikhtisar</Text>
+          <View style={styles.statsCard}>
+            {statsData.map((s, i) => (
+              <React.Fragment key={i}>
+                <View style={styles.statItem}>
+                  <Text style={styles.statValue}>{s.value}</Text>
+                  <Text style={styles.statLabel}>{s.label}</Text>
                 </View>
-                <Text style={styles.statValue}>{stat.value}</Text>
-                <Text style={styles.statLabel}>{stat.label}</Text>
-              </View>
+                {i < statsData.length - 1 && <View style={styles.statDivider} />}
+              </React.Fragment>
             ))}
           </View>
-        </View>
 
-        {/* Menu Utama Section */}
-        <View style={styles.menuSection}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>MENU UTAMA</Text>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>6</Text>
-            </View>
-          </View>
-          
-          <View style={styles.menuList}>
-            {menuItems.map((item, index) => (
-              <TouchableOpacity 
-                key={item.id} 
-                style={[
-                  styles.menuItem,
-                  index === 0 && styles.menuItemActive
-                ]} 
-                activeOpacity={0.7}
+          {/* ── Menu Manajemen ────────────────────────────────────────── */}
+          <Text style={[styles.sectionTitle, { marginTop: 20 }]}>Menu Manajemen</Text>
+          <View style={styles.menuCard}>
+            {menuItems.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                style={styles.menuRow}
                 onPress={() => handleMenuPress(item.id)}
+                activeOpacity={0.7}
               >
-                <Ionicons 
-                  name={item.icon as any} 
-                  size={20} 
-                  color={index === 0 ? '#16A34A' : '#6B7280'} 
-                  style={styles.menuIcon}
-                />
-                <Text style={[
-                  styles.menuItemText,
-                  index === 0 && styles.menuItemTextActive
-                ]}>{item.title}</Text>
-                {index === 0 && <View style={styles.activeIndicator} />}
+                {/* Stripe hijau kiri */}
+                <View style={styles.menuStripe} />
+                <Text style={styles.menuText}>{item.title}</Text>
+                <Text style={styles.menuArrow}>{'»'}</Text>
               </TouchableOpacity>
             ))}
           </View>
-        </View>
 
-        {/* Pengumuman Section */}
-        <View style={styles.announcementSection}>
-          <Text style={styles.sectionTitle}>PENGUMUMAN</Text>
-          <View style={styles.announcementCard}>
-            <View style={styles.announcementIndicator} />
-            <View style={styles.announcementContent}>
-              <Text style={styles.announcementTitle}>Libur Idul Fitri & Cuti Bersama</Text>
-              <Text style={styles.announcementMeta}>20 Mei 2026 • Semua Pengguna</Text>
-            </View>
-            <TouchableOpacity style={styles.actionButton}>
-              <Text style={styles.actionButtonText}>Kelola</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Status Sistem Section */}
-        <View style={styles.statusSection}>
-          <View style={styles.statusCard}>
-            <Text style={styles.statusLabel}>Status Sistem</Text>
-            <View style={styles.statusRow}>
-              <View style={styles.statusItem}>
-                <Text style={styles.statusText}>Online</Text>
-                <View style={styles.statusDot} />
-              </View>
-              <Text style={styles.statusSeparator}>•</Text>
-              <Text style={styles.statusText}>Terakhir: 2 menit</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Bottom Spacer for FAB */}
-        <View style={styles.bottomSpacer} />
-      </ScrollView>
-
-      {/* Floating Action Button */}
-      <TouchableOpacity style={styles.fab} activeOpacity={0.8}>
-        <Ionicons name="add" size={28} color="#FFFFFF" />
-      </TouchableOpacity>
-
-      {/* Bottom Navigation */}
-      <View style={styles.bottomNav}>
-        <TouchableOpacity style={styles.navItem}>
-          <Ionicons name="home" size={24} color="#16A34A" />
-          <Text style={[styles.navText, styles.navTextActive]}>Beranda</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity style={styles.navItem}>
-          <Ionicons name="people" size={24} color="#9CA3AF" />
-          <Text style={styles.navText}>Users</Text>
-        </TouchableOpacity>
-        
-        <View style={styles.fabPlaceholder} />
-        
-        <TouchableOpacity style={styles.navItem}>
-          <Ionicons name="library" size={24} color="#9CA3AF" />
-          <Text style={styles.navText}>Buku</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity style={styles.navItem}>
-          <Ionicons name="settings" size={24} color="#9CA3AF" />
-          <Text style={styles.navText}>Pengaturan</Text>
-        </TouchableOpacity>
+        </ScrollView>
       </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    backgroundColor: '#FFFFFF' 
-  },
-  scrollContent: {
-    paddingBottom: 20,
-  },
+  content: { padding: 16, paddingBottom: 100 },
 
-  // Header
-  header: {
-    backgroundColor: '#16A34A',
-    paddingTop: Platform.OS === 'ios' ? 50 : 30,
-    paddingBottom: 25,
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-  },
-  headerContent: {
-    flex: 1,
-  },
-  headerSubtitle: {
-    color: '#86EFAC',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    marginBottom: 4,
-  },
-  headerTitle: {
-    color: '#FFFFFF',
-    fontSize: 24,
-    fontWeight: '700',
-  },
-  avatarButton: {
-    marginLeft: 12,
-  },
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarText: {
-    color: '#16A34A',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-
-  // Stats Section
-  statsSection: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
-  },
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#6B7280',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 16,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: '#F9FAFB',
-    borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
-    marginHorizontal: 4,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-  },
-  statIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
+  // ── Section title ────────────────────────────────────────────────────────
+  sectionTitle: {
+    fontSize: 13, fontWeight: '600', color: '#475569',
     marginBottom: 10,
   },
-  statValue: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: '#111827',
+
+  // ── Stats Card ───────────────────────────────────────────────────────────
+  statsCard: {
+    backgroundColor: '#FFF',
+    flexDirection: 'row',
+    borderWidth: 1, borderColor: '#EBEBEB',
     marginBottom: 4,
   },
-  statLabel: {
-    fontSize: 11,
-    color: '#6B7280',
-    textAlign: 'center',
-    fontWeight: '500',
-  },
+  statItem: { flex: 1, alignItems: 'center', paddingVertical: 16 },
+  statValue: { fontSize: 20, fontWeight: '700', color: '#0F172A', marginBottom: 4 },
+  statLabel: { fontSize: 9, color: '#94A3B8', fontWeight: '600', textAlign: 'center' },
+  statDivider: { width: 1, backgroundColor: '#F1F5F9', marginVertical: 12 },
 
-  // Menu Section
-  menuSection: {
-    paddingHorizontal: 20,
-    paddingTop: 28,
+  // ── Menu Card ────────────────────────────────────────────────────────────
+  menuCard: {
+    gap: 6,
   },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#111827',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  badge: {
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  badgeText: {
-    color: '#16A34A',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  menuList: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
+  menuRow: {
+    flexDirection: 'row', alignItems: 'stretch',
+    backgroundColor: '#FFF',
+    borderWidth: 1, borderColor: '#EBEBEB',
+    minHeight: 52,
     overflow: 'hidden',
   },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-    position: 'relative',
-  },
-  menuItemActive: {
-    backgroundColor: '#F0FDF4',
-    borderLeftWidth: 3,
-    borderLeftColor: '#16A34A',
-  },
-  menuIcon: {
-    marginRight: 14,
-    width: 20,
-  },
-  menuItemText: {
-    flex: 1,
-    fontSize: 14,
-    color: '#374151',
-    fontWeight: '500',
-  },
-  menuItemTextActive: {
-    color: '#16A34A',
-    fontWeight: '600',
-  },
-  activeIndicator: {
-    position: 'absolute',
-    right: 16,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#16A34A',
-  },
-
-  // Announcement Section
-  announcementSection: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
-  },
-  announcementCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  announcementIndicator: {
-    width: 4,
-    height: 42,
-    backgroundColor: '#16A34A',
-    borderRadius: 2,
-    marginRight: 14,
-  },
-  announcementContent: {
-    flex: 1,
-  },
-  announcementTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  announcementMeta: {
-    fontSize: 12,
-    color: '#6B7280',
-  },
-  actionButton: {
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  actionButtonText: {
-    color: '#16A34A',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-
-  // Status Section
-  statusSection: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-  },
-  statusCard: {
-    backgroundColor: '#F9FAFB',
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  statusLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#6B7280',
-    textTransform: 'uppercase',
-    marginBottom: 8,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statusItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statusText: {
-    fontSize: 13,
-    color: '#374151',
-    fontWeight: '500',
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#22C55E',
-    marginLeft: 8,
-  },
-  statusSeparator: {
-    fontSize: 13,
-    color: '#9CA3AF',
-    marginHorizontal: 12,
-  },
-
-  // Bottom Spacer
-  bottomSpacer: {
-    height: 90,
-  },
-
-  // Floating Action Button
-  fab: {
-    position: 'absolute',
-    bottom: 90,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  fabButton: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: '#16A34A',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#16A34A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-
-  // Bottom Navigation
-  bottomNav: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: '#FFFFFF',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 12,
-    paddingHorizontal: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  navItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 4,
-  },
-  navText: {
-    fontSize: 11,
-    color: '#9CA3AF',
-    marginTop: 4,
-    fontWeight: '500',
-  },
-  navTextActive: {
-    color: '#16A34A',
-    fontWeight: '600',
-  },
-  fabPlaceholder: {
-    width: 56,
-  },
+  menuStripe: { width: 5, backgroundColor: PRIMARY, marginRight: 16 },
+  menuText: { flex: 1, fontSize: 14, fontWeight: '600', color: '#1E293B', alignSelf: 'center' },
+  menuArrow: { fontSize: 18, color: '#94A3B8', fontWeight: '300', alignSelf: 'center', paddingRight: 16 },
 });
 
 export default AdminDashboard;

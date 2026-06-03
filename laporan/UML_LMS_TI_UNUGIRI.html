@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UML LMS TI UNUGIRI</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #fff; color: #1E293B; }
+  .cover { page-break-after: always; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background: linear-gradient(135deg, #10B981, #064E3B); color: white; text-align: center; padding: 40px; }
+  .cover h1 { font-size: 32px; font-weight: 800; margin-bottom: 16px; }
+  .cover h2 { font-size: 20px; font-weight: 400; opacity: 0.9; margin-bottom: 8px; }
+  .cover p { font-size: 14px; opacity: 0.8; margin-top: 40px; }
+  .cover .badge { background: rgba(255,255,255,0.2); border-radius: 20px; padding: 8px 20px; margin: 8px; display: inline-block; font-size: 13px; }
+  .section { page-break-before: always; padding: 40px; max-width: 1000px; margin: 0 auto; }
+  .section:first-of-type { page-break-before: avoid; }
+  h2.section-title { font-size: 24px; font-weight: 800; color: #10B981; border-bottom: 3px solid #10B981; padding-bottom: 10px; margin-bottom: 24px; }
+  h3.sub-title { font-size: 18px; font-weight: 700; color: #064E3B; margin: 24px 0 12px; }
+  p.desc { font-size: 14px; line-height: 1.8; color: #475569; margin-bottom: 16px; }
+  .diagram-box { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 24px; margin: 16px 0; overflow: auto; }
+  .mermaid { display: flex; justify-content: center; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+  th { background: #10B981; color: white; padding: 10px 14px; text-align: left; }
+  td { padding: 9px 14px; border-bottom: 1px solid #E2E8F0; }
+  tr:nth-child(even) td { background: #F8FAFC; }
+  .print-btn { position: fixed; bottom: 24px; right: 24px; background: #10B981; color: white; border: none; padding: 14px 24px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(16,185,129,0.4); z-index: 999; }
+  .print-btn:hover { background: #059669; }
+  @media print {
+    .print-btn { display: none; }
+    .section { page-break-before: always; }
+    .cover { min-height: auto; padding: 60px 40px; }
+  }
+</style>
+</head>
+<body>
+
+<button class="print-btn" onclick="window.print()">🖨️ Export PDF</button>
+
+<!-- COVER -->
+<div class="cover">
+  <h1>📊 DOKUMEN UML</h1>
+  <h2>Learning Management System</h2>
+  <h2>Teknik Informatika UNUGIRI</h2>
+  <div style="margin-top: 32px;">
+    <span class="badge">React Native (Expo)</span>
+    <span class="badge">Supabase</span>
+    <span class="badge">PostgreSQL</span>
+  </div>
+  <div style="margin-top: 8px;">
+    <span class="badge">Mobile & Web</span>
+    <span class="badge">Realtime</span>
+    <span class="badge">QR Absensi</span>
+  </div>
+  <p>Versi 1.0 &nbsp;|&nbsp; Tahun 2026<br>Program Studi Teknik Informatika<br>Universitas Nahdlatul Ulama Sunan Giri (UNUGIRI)</p>
+</div>
+
+<!-- USE CASE DIAGRAM -->
+<div class="section">
+  <h2 class="section-title">1. USE CASE DIAGRAM</h2>
+  <p class="desc">Use Case Diagram menggambarkan interaksi antara aktor (Admin, Dosen, Mahasiswa) dengan fitur-fitur yang tersedia di sistem LMS TI UNUGIRI. Terdapat 3 aktor utama dan 30 use case yang saling berinteraksi.</p>
+
+  <div class="diagram-box">
+    <div class="mermaid">
+graph LR
+  subgraph ADMIN["👨‍💼 ADMIN"]
+    A1((Admin))
+  end
+  subgraph DOSEN["👨‍🏫 DOSEN"]
+    D1((Dosen))
+  end
+  subgraph MHS["👨‍🎓 MAHASISWA"]
+    M1((Mahasiswa))
+  end
+  subgraph SYS["SISTEM LMS TI UNUGIRI"]
+    subgraph AUTH["Autentikasi"]
+      UC1[Login]
+      UC2[Logout]
+      UC3[Login Biometrik]
+      UC4[Edit Profil]
+    end
+    subgraph ADMIN_UC["Manajemen Data"]
+      UC5[Daftarkan Dosen]
+      UC6[Daftarkan Mahasiswa]
+      UC7[Kelola Kelas]
+      UC8[Kelola Matkul]
+      UC9[Kelola Jadwal]
+      UC10[Kirim Pengumuman]
+      UC11[Kelola Banner]
+    end
+    subgraph ABSENSI["Absensi"]
+      UC12[Buka Sesi Absensi]
+      UC13[Tampilkan QR Code]
+      UC14[Input Izin Manual]
+      UC15[Tutup Sesi]
+      UC16[Scan QR Code]
+      UC17[Input Kode Manual]
+    end
+    subgraph BELAJAR["Pembelajaran"]
+      UC18[Upload Modul]
+      UC19[Lihat Modul]
+      UC20[Buat Tugas]
+      UC21[Kumpulkan Tugas]
+      UC22[Nilai Tugas]
+      UC23[Lihat Nilai]
+    end
+  end
+  A1 --> UC1 & UC2 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11
+  D1 --> UC1 & UC2 & UC3 & UC4 & UC12 & UC14 & UC15 & UC18 & UC20 & UC22
+  M1 --> UC1 & UC2 & UC3 & UC4 & UC16 & UC17 & UC19 & UC21 & UC23
+  UC12 --> UC13
+    </div>
+  </div>
+
+  <h3 class="sub-title">Tabel Use Case per Aktor</h3>
+  <table>
+    <tr><th>Use Case</th><th>Admin</th><th>Dosen</th><th>Mahasiswa</th></tr>
+    <tr><td>Login / Logout</td><td>✅</td><td>✅</td><td>✅</td></tr>
+    <tr><td>Login Biometrik</td><td>❌</td><td>✅</td><td>✅</td></tr>
+    <tr><td>Edit Profil & Password</td><td>✅</td><td>✅</td><td>✅</td></tr>
+    <tr><td>Daftarkan Dosen/Mahasiswa</td><td>✅</td><td>❌</td><td>❌</td></tr>
+    <tr><td>Kelola Kelas & Matkul</td><td>✅</td><td>❌</td><td>❌</td></tr>
+    <tr><td>Kelola Jadwal</td><td>✅</td><td>❌</td><td>Lihat saja</td></tr>
+    <tr><td>Buka/Tutup Sesi Absensi</td><td>❌</td><td>✅</td><td>❌</td></tr>
+    <tr><td>Scan QR / Input Kode</td><td>❌</td><td>❌</td><td>✅</td></tr>
+    <tr><td>Upload Modul</td><td>❌</td><td>✅</td><td>Lihat saja</td></tr>
+    <tr><td>Buat Tugas</td><td>❌</td><td>✅</td><td>❌</td></tr>
+    <tr><td>Kumpulkan Tugas</td><td>❌</td><td>❌</td><td>✅</td></tr>
+    <tr><td>Nilai Tugas</td><td>❌</td><td>✅</td><td>Lihat saja</td></tr>
+    <tr><td>Kirim Pengumuman</td><td>✅</td><td>❌</td><td>Lihat saja</td></tr>
+  </table>
+</div>
+
+<!-- CLASS DIAGRAM -->
+<div class="section">
+  <h2 class="section-title">2. CLASS DIAGRAM</h2>
+  <p class="desc">Class Diagram menggambarkan struktur data sistem, atribut, method, dan relasi antar class. Class User menjadi induk dari Admin, Dosen, dan Mahasiswa melalui inheritance.</p>
+
+  <div class="diagram-box">
+    <div class="mermaid">
+classDiagram
+  class User {
+    +id: string
+    +name: string
+    +email: string
+    +role: string
+    +nim_nip: string
+    +avatar_url: string
+    +login(email, password)
+    +logout()
+    +updateProfile(data)
+  }
+  class Admin {
+    +daftarkanDosen(data)
+    +daftarkanMahasiswa(data)
+    +kelolaKelas()
+    +kelolaMatkul()
+    +kelolaJadwal()
+    +kirimPengumuman(data)
+  }
+  class Dosen {
+    +kelas_ids: string[]
+    +matkul_ids: string[]
+    +bukaAbsensi(jadwalId)
+    +tutupAbsensi(sesiId)
+    +uploadModul(data)
+    +buatTugas(data)
+    +nilaiTugas(id, nilai)
+  }
+  class Mahasiswa {
+    +kelas_id: string
+    +scanQR(token)
+    +kumpulkanTugas(data)
+    +lihatHistori()
+  }
+  class AbsensiSesi {
+    +id: string
+    +jadwal_id: string
+    +qr_token: string
+    +qr_expires_at: string
+    +is_open: boolean
+    +generateQRToken()
+    +refreshToken()
+    +tutupSesi(mahasiswaIds)
+  }
+  class AbsensiRecord {
+    +id: string
+    +sesi_id: string
+    +mahasiswa_id: string
+    +status: string
+    +tanggal: string
+  }
+  class Tugas {
+    +id: string
+    +matkul_id: string
+    +kelas_id: string
+    +judul: string
+    +tenggat_waktu: string
+    +isOverdue()
+    +isNearDeadline()
+  }
+  class PengumpulanTugas {
+    +id: string
+    +tugas_id: string
+    +mahasiswa_id: string
+    +tipe_pengumpulan: string
+    +file_url: string
+    +nilai_tugas: number
+    +feedback: string
+    +getGradeLetter()
+  }
+  class Modul {
+    +id: string
+    +matkul_id: string
+    +judul: string
+    +tipe: string
+    +file_url: string
+  }
+  class Jadwal {
+    +id: string
+    +matkul_id: string
+    +dosen_id: string
+    +kelas_id: string
+    +hari: string
+    +jam_mulai: string
+    +jam_selesai: string
+  }
+
+  User <|-- Admin
+  User <|-- Dosen
+  User <|-- Mahasiswa
+  Dosen "1" --> "many" AbsensiSesi : membuka
+  Dosen "1" --> "many" Tugas : membuat
+  Dosen "1" --> "many" Modul : mengupload
+  Mahasiswa "1" --> "many" AbsensiRecord : memiliki
+  Mahasiswa "1" --> "many" PengumpulanTugas : mengumpulkan
+  AbsensiSesi "1" --> "many" AbsensiRecord : menghasilkan
+  Tugas "1" --> "many" PengumpulanTugas : menerima
+    </div>
+  </div>
+</div>
+
+<!-- SEQUENCE DIAGRAM ABSENSI -->
+<div class="section">
+  <h2 class="section-title">3. SEQUENCE DIAGRAM — Absensi QR</h2>
+  <p class="desc">Sequence Diagram ini menggambarkan alur komunikasi antar komponen saat proses absensi berlangsung — dari dosen membuka sesi, QR ditampilkan, mahasiswa scan, hingga sesi ditutup dan ALFA diberikan.</p>
+
+  <div class="diagram-box">
+    <div class="mermaid">
+sequenceDiagram
+  actor Dosen
+  actor Mahasiswa
+  participant AppDosen as App Dosen
+  participant AppMhs as App Mahasiswa
+  participant DB as Supabase DB
+  participant RT as Realtime
+
+  Note over Dosen,DB: BUKA SESI ABSENSI
+  Dosen->>AppDosen: Pilih Matkul & Kelas
+  Dosen->>AppDosen: Tap Buka Sesi
+  AppDosen->>DB: resolveJadwalId()
+  DB-->>AppDosen: jadwalId
+  AppDosen->>DB: bukaAbsensiSesi(jadwalId)
+  DB-->>AppDosen: sesi {qr_token, expires_at}
+  AppDosen-->>Dosen: Tampilkan QR Code + Timer
+
+  Note over AppDosen,DB: AUTO REFRESH QR (5 menit)
+  loop Setiap 5 menit
+    AppDosen->>DB: refreshQrToken(sesiId)
+    DB-->>AppDosen: token baru
+    AppDosen-->>Dosen: QR diperbarui
+  end
+
+  Note over Mahasiswa,DB: MAHASISWA SCAN QR
+  Mahasiswa->>AppMhs: Scan QR / Input Kode
+  AppMhs->>DB: validateToken(token)
+  DB-->>AppMhs: valid: true
+  AppMhs->>DB: INSERT absensi {status: hadir}
+  DB-->>AppMhs: success
+  AppMhs-->>Mahasiswa: Absensi Berhasil ✅
+
+  Note over DB,Dosen: REALTIME UPDATE
+  DB->>RT: Broadcast INSERT
+  RT->>AppDosen: Event: mahasiswa hadir
+  AppDosen->>DB: fetchAbsensiSesi()
+  DB-->>AppDosen: daftar hadir terbaru
+  AppDosen-->>Dosen: Update realtime
+
+  Note over Dosen,DB: TUTUP SESI
+  Dosen->>AppDosen: Tap Tutup Sesi
+  AppDosen->>DB: tutupAbsensiSesi(sesiId, mahasiswaIds[])
+  Note right of DB: Tanpa status = ALFA
+  DB-->>AppDosen: alfaBaru: N
+  AppDosen-->>Dosen: N mahasiswa ditandai ALFA
+    </div>
+  </div>
+</div>
+
+<!-- SEQUENCE DIAGRAM TUGAS -->
+<div class="section">
+  <h2 class="section-title">4. SEQUENCE DIAGRAM — Pengumpulan Tugas</h2>
+  <p class="desc">Sequence Diagram ini menggambarkan alur dari dosen membuat tugas, mahasiswa mengumpulkan sebelum deadline, hingga dosen memberikan nilai dan mahasiswa melihat hasilnya.</p>
+
+  <div class="diagram-box">
+    <div class="mermaid">
+sequenceDiagram
+  actor Dosen
+  actor Mahasiswa
+  participant AppDosen as App Dosen
+  participant AppMhs as App Mahasiswa
+  participant DB as Supabase DB
+  participant ST as Storage
+
+  Note over Dosen,DB: BUAT TUGAS
+  Dosen->>AppDosen: Isi form tugas + deadline
+  Dosen->>AppDosen: Pilih multi-kelas
+  AppDosen->>DB: createTugas() per kelas
+  DB-->>AppDosen: tugas[] berhasil
+  AppDosen-->>Dosen: Tugas terkirim ke N kelas
+
+  Note over Mahasiswa,DB: KUMPULKAN TUGAS
+  Mahasiswa->>AppMhs: Buka menu Tugas
+  AppMhs->>DB: fetchTugas(kelas_id)
+  DB-->>AppMhs: daftar tugas
+
+  alt Deadline belum lewat
+    AppMhs-->>Mahasiswa: Tombol Upload aktif
+    Mahasiswa->>AppMhs: Pilih PDF/Drive/YouTube
+    alt PDF
+      AppMhs->>ST: uploadPdfTugas(file)
+      ST-->>AppMhs: fileUrl
+    end
+    AppMhs->>DB: submitPengumpulan(data)
+    DB-->>AppMhs: success
+    AppMhs-->>Mahasiswa: Badge TERKIRIM ✅
+  else Deadline lewat
+    AppMhs-->>Mahasiswa: Badge TERLAMBAT ❌
+  end
+
+  Note over Dosen,DB: NILAI TUGAS
+  Dosen->>AppDosen: Buka Penilaian
+  AppDosen->>DB: fetchPengumpulan(tugasId)
+  DB-->>AppDosen: daftar pengumpulan
+  Dosen->>AppDosen: Input nilai 0-100 + feedback
+  AppDosen->>DB: upsertNilaiTugas(id, nilai)
+  DB-->>AppDosen: success
+
+  Note over Mahasiswa,DB: LIHAT NILAI
+  Mahasiswa->>AppMhs: Buka Histori > Nilai
+  AppMhs->>DB: fetchNilaiTugas(mahasiswaId)
+  DB-->>AppMhs: nilai + feedback
+  AppMhs-->>Mahasiswa: Nilai + Huruf + Feedback
+    </div>
+  </div>
+</div>
+
+<!-- ACTIVITY DIAGRAM ABSENSI -->
+<div class="section">
+  <h2 class="section-title">5. ACTIVITY DIAGRAM — Sistem Absensi</h2>
+  <p class="desc">Activity Diagram menggambarkan alur aktivitas proses absensi dari sudut pandang Dosen dan Mahasiswa secara bersamaan (swimlane).</p>
+
+  <div class="diagram-box">
+    <div class="mermaid">
+flowchart TD
+  subgraph DOSEN["👨‍🏫 DOSEN"]
+    D1([Mulai]) --> D2[Pilih Matkul & Kelas]
+    D2 --> D3[Tap Buka Sesi Absensi]
+    D3 --> D4[Generate QR Token]
+    D4 --> D5[Tampilkan QR di Layar]
+    D5 --> D6{Timer 5 menit\nhabis?}
+    D6 -- Belum --> D5
+    D6 -- Ya --> D7[Auto-refresh QR]
+    D7 --> D5
+    D5 --> D8{Ada mahasiswa\nizin/sakit?}
+    D8 -- Ya --> D9[Input Izin/Sakit Manual]
+    D9 --> D10[Status Tersimpan]
+    D8 -- Tidak --> D11{Tutup Sesi?}
+    D10 --> D11
+    D11 -- Belum --> D5
+    D11 -- Ya --> D12[Konfirmasi Tutup]
+    D12 --> D13[Mahasiswa Tanpa Status = ALFA]
+    D13 --> D14[Tampilkan Rekap]
+    D14 --> D15([Selesai])
+  end
+
+  subgraph MHS["👨‍🎓 MAHASISWA"]
+    M1([Mulai]) --> M2{Platform?}
+    M2 -- Mobile --> M3[Buka Kamera\nScan QR]
+    M2 -- Web --> M4[Input Kode\n4 Digit]
+    M3 --> M5{QR Valid &\nBelum Expired?}
+    M4 --> M5
+    M5 -- Tidak --> M6[Tampilkan Error]
+    M6 --> M2
+    M5 -- Ya --> M7{Sudah Absen\nHari Ini?}
+    M7 -- Ya --> M8[Tampilkan:\nSudah Absen]
+    M7 -- Tidak --> M9[Simpan Status HADIR]
+    M9 --> M10[Konfirmasi Berhasil ✅]
+    M10 --> M11([Selesai])
+  end
+    </div>
+  </div>
+</div>
+
+<!-- ACTIVITY DIAGRAM TUGAS -->
+<div class="section">
+  <h2 class="section-title">6. ACTIVITY DIAGRAM — Pengumpulan Tugas</h2>
+  <p class="desc">Activity Diagram pengumpulan tugas menggambarkan alur dari pembuatan tugas oleh dosen hingga penilaian, dengan decision node untuk cek deadline.</p>
+
+  <div class="diagram-box">
+    <div class="mermaid">
+flowchart TD
+  subgraph DOSEN["👨‍🏫 DOSEN"]
+    D1([Mulai]) --> D2[Buka Kelola Tugas]
+    D2 --> D3[Tap Buat Tugas Baru]
+    D3 --> D4[Pilih Matkul]
+    D4 --> D5[Pilih Kelas Multi-Select]
+    D5 --> D6[Isi Judul & Deskripsi]
+    D6 --> D7[Set Deadline Tanggal+Jam]
+    D7 --> D8[Kirim ke Semua Kelas]
+    D8 --> D9[Tugas Tersimpan]
+    D9 --> D10[Buka Penilaian]
+    D10 --> D11[Lihat Pengumpulan]
+    D11 --> D12[Buka File/Link]
+    D12 --> D13[Input Nilai 0-100]
+    D13 --> D14[Input Feedback]
+    D14 --> D15[Simpan Nilai]
+    D15 --> D16([Selesai])
+  end
+
+  subgraph MHS["👨‍🎓 MAHASISWA"]
+    M1([Mulai]) --> M2[Buka Menu Tugas]
+    M2 --> M3{Deadline\nSudah Lewat?}
+    M3 -- Ya --> M4[Badge TERLAMBAT\nTidak Bisa Upload]
+    M4 --> M5([Selesai])
+    M3 -- Tidak --> M6{Sudah\nDikumpulkan?}
+    M6 -- Ya --> M7[Badge TERKIRIM]
+    M7 --> M5
+    M6 -- Tidak --> M8[Tap Upload Tugas]
+    M8 --> M9{Pilih Cara\nPengumpulan}
+    M9 -- PDF --> M10[Pilih File PDF]
+    M9 -- Drive --> M11[Paste Link Drive]
+    M9 -- YouTube --> M12[Paste Link YouTube]
+    M10 --> M13[Upload ke Storage]
+    M11 --> M14[Simpan Link]
+    M12 --> M14
+    M13 --> M15[Tambah Catatan Opsional]
+    M14 --> M15
+    M15 --> M16[Kirim Tugas]
+    M16 --> M17[Status TERKIRIM ✅]
+    M17 --> M5
+  end
+    </div>
+  </div>
+</div>
+
+<!-- ERD -->
+<div class="section">
+  <h2 class="section-title">7. ENTITY RELATIONSHIP DIAGRAM (ERD)</h2>
+  <p class="desc">ERD menggambarkan struktur database sistem LMS TI UNUGIRI dengan 11 entitas utama dan relasi antar tabel menggunakan Supabase PostgreSQL.</p>
+
+  <div class="diagram-box">
+    <div class="mermaid">
+erDiagram
+  profiles {
+    uuid id PK
+    varchar name
+    varchar email
+    varchar role
+    varchar nim_nip
+    uuid kelas_id FK
+    text avatar_url
+  }
+  kelas {
+    uuid id PK
+    varchar nama
+    int semester
+  }
+  matkul {
+    uuid id PK
+    varchar kode
+    varchar nama
+    int sks
+    int semester
+  }
+  jadwal {
+    uuid id PK
+    uuid matkul_id FK
+    uuid dosen_id FK
+    uuid kelas_id FK
+    varchar hari
+    time jam_mulai
+    time jam_selesai
+    varchar ruangan
+  }
+  absensi_sesi {
+    uuid id PK
+    uuid jadwal_id FK
+    uuid dosen_id FK
+    date tanggal
+    varchar qr_token
+    timestamptz qr_expires_at
+    boolean is_open
+  }
+  absensi {
+    uuid id PK
+    uuid sesi_id FK
+    uuid mahasiswa_id FK
+    varchar status
+    date tanggal
+  }
+  modul {
+    uuid id PK
+    uuid matkul_id FK
+    uuid dosen_id FK
+    varchar judul
+    varchar tipe
+    text file_url
+  }
+  tugas {
+    uuid id PK
+    uuid matkul_id FK
+    uuid kelas_id FK
+    varchar judul
+    text deskripsi
+    timestamptz tenggat_waktu
+  }
+  pengumpulan_tugas {
+    uuid id PK
+    uuid tugas_id FK
+    uuid mahasiswa_id FK
+    varchar tipe_pengumpulan
+    text file_url
+    int nilai_tugas
+    text feedback
+  }
+  pengumuman {
+    uuid id PK
+    varchar judul
+    text isi
+    date tanggal
+    uuid kelas_id FK
+  }
+  banner {
+    uuid id PK
+    varchar judul
+    text gambar_url
+    int urutan
+    boolean aktif
+  }
+
+  profiles ||--o{ jadwal : "dosen mengajar"
+  kelas ||--o{ jadwal : "kelas memiliki"
+  matkul ||--o{ jadwal : "matkul dijadwalkan"
+  jadwal ||--o{ absensi_sesi : "memiliki sesi"
+  absensi_sesi ||--o{ absensi : "menghasilkan"
+  profiles ||--o{ absensi : "mahasiswa hadir"
+  matkul ||--o{ modul : "punya modul"
+  profiles ||--o{ modul : "dosen upload"
+  matkul ||--o{ tugas : "punya tugas"
+  kelas ||--o{ tugas : "ditujukan ke"
+  tugas ||--o{ pengumpulan_tugas : "dikumpulkan"
+  profiles ||--o{ pengumpulan_tugas : "mahasiswa kumpul"
+  kelas ||--o{ pengumuman : "target kelas"
+  kelas ||--o{ profiles : "mahasiswa di kelas"
+    </div>
+  </div>
+
+  <h3 class="sub-title">Keterangan Tabel</h3>
+  <table>
+    <tr><th>Tabel</th><th>Fungsi</th><th>Relasi Utama</th></tr>
+    <tr><td>profiles</td><td>Data semua pengguna (admin/dosen/mahasiswa)</td><td>FK ke kelas</td></tr>
+    <tr><td>kelas</td><td>Data kelas perkuliahan</td><td>Induk untuk profiles, jadwal, tugas</td></tr>
+    <tr><td>matkul</td><td>Data mata kuliah</td><td>Induk untuk jadwal, modul, tugas</td></tr>
+    <tr><td>jadwal</td><td>Jadwal kuliah per kelas</td><td>FK ke matkul, profiles, kelas</td></tr>
+    <tr><td>absensi_sesi</td><td>Sesi absensi aktif + QR token</td><td>FK ke jadwal, profiles(dosen)</td></tr>
+    <tr><td>absensi</td><td>Record kehadiran per mahasiswa</td><td>FK ke absensi_sesi, profiles</td></tr>
+    <tr><td>modul</td><td>Materi pembelajaran</td><td>FK ke matkul, profiles(dosen)</td></tr>
+    <tr><td>tugas</td><td>Tugas dengan deadline</td><td>FK ke matkul, kelas</td></tr>
+    <tr><td>pengumpulan_tugas</td><td>Pengumpulan + nilai mahasiswa</td><td>FK ke tugas, profiles</td></tr>
+    <tr><td>pengumuman</td><td>Pengumuman dari admin</td><td>FK ke kelas (opsional)</td></tr>
+    <tr><td>banner</td><td>Banner di home mahasiswa</td><td>Standalone</td></tr>
+  </table>
+</div>
+
+<!-- PENUTUP -->
+<div class="section">
+  <h2 class="section-title">8. RINGKASAN DOKUMEN UML</h2>
+  <table>
+    <tr><th>Diagram</th><th>Tujuan</th><th>Elemen</th></tr>
+    <tr><td>Use Case Diagram</td><td>Interaksi aktor dengan sistem</td><td>3 aktor, 23 use case</td></tr>
+    <tr><td>Class Diagram</td><td>Struktur data dan relasi class</td><td>10 class, 8 relasi</td></tr>
+    <tr><td>Sequence (Absensi)</td><td>Alur komunikasi absensi QR</td><td>5 partisipan</td></tr>
+    <tr><td>Sequence (Tugas)</td><td>Alur pengumpulan dan penilaian</td><td>5 partisipan</td></tr>
+    <tr><td>Activity (Absensi)</td><td>Alur aktivitas absensi</td><td>2 swimlane</td></tr>
+    <tr><td>Activity (Tugas)</td><td>Alur aktivitas pengumpulan tugas</td><td>2 swimlane</td></tr>
+    <tr><td>ERD</td><td>Struktur database dan relasi tabel</td><td>11 entitas</td></tr>
+  </table>
+
+  <p class="desc" style="margin-top: 24px; text-align: center; color: #94A3B8;">
+    Dokumen UML LMS TI UNUGIRI &nbsp;|&nbsp; Versi 1.0 &nbsp;|&nbsp; 2026<br>
+    Program Studi Teknik Informatika — Universitas Nahdlatul Ulama Sunan Giri
+  </p>
+</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'default',
+    themeVariables: {
+      primaryColor: '#10B981',
+      primaryTextColor: '#fff',
+      primaryBorderColor: '#059669',
+      lineColor: '#64748B',
+      secondaryColor: '#ECFDF5',
+      tertiaryColor: '#F0FDF4'
+    },
+    flowchart: { curve: 'basis', padding: 20 },
+    sequence: { actorMargin: 50, messageMargin: 40 },
+    er: { diagramPadding: 20 }
+  });
+</script>
+</body>
+</html>

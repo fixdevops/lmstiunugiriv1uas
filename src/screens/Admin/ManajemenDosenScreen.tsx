@@ -1,29 +1,45 @@
 import React, { useState } from 'react';
-import { 
-  View, Text, StyleSheet, FlatList, TouchableOpacity, 
-  Modal, TextInput, Alert, Platform, StatusBar, KeyboardAvoidingView 
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  Modal,
+  TextInput,
+  Alert,
+  Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
-import { mockDosen } from '../../data/mockData';
+import AdminScreenHeader from '../../components/AdminScreenHeader';
+import { useFocusEffect } from '@react-navigation/native';
+import { fetchProfilesByRole, updateProfile, deleteUserAdmin } from '../../services/lmsApi';
+import { confirmDelete } from '../../utils/alertUtils';
+import { useRealtimeRefresh } from '../../hooks/useRealtimeRefresh';
 import { User } from '../../types';
 
-// Theme colors - konsisten dengan dashboard
-const THEME = {
-  primary: '#16A34A',
-  primaryDark: '#15803D',
-  primaryLight: '#DCFCE7',
-  text: '#111827',
-  textMuted: '#6B7280',
-  border: '#E5E7EB',
-  bg: '#FFFFFF',
-  bgSubtle: '#F9FAFB',
-  danger: '#EF4444',
-  dangerLight: '#FEE2E2',
-};
+const ADMIN_COLOR = '#10B981';
 
 const ManajemenDosenScreen = ({ navigation }: any) => {
-  const [dosenList, setDosenList] = useState<User[]>(mockDosen);
+  const [dosenList, setDosenList] = useState<User[]>([]);
+
+  const loadData = React.useCallback(async () => {
+    try {
+      setDosenList(await fetchProfilesByRole('dosen'));
+    } catch {
+      Alert.alert('Error', 'Gagal memuat data dosen.');
+    }
+  }, []);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
+
+  useRealtimeRefresh(['profiles', 'dosen_kelas', 'dosen_matkul'], loadData);
+
   const [modalVisible, setModalVisible] = useState(false);
   const [isEdit, setIsEdit] = useState(false);
   const [currentId, setCurrentId] = useState<string | null>(null);
@@ -42,47 +58,35 @@ const ManajemenDosenScreen = ({ navigation }: any) => {
     setModalVisible(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!formData.name || !formData.nim_nip || !formData.email) {
       Alert.alert('Error', 'Semua field harus diisi!');
       return;
     }
-
     if (isEdit && currentId) {
-      setDosenList(prev =>
-        prev.map(d =>
-          d.id === currentId
-            ? { ...d, name: formData.name, nim_nip: formData.nim_nip, email: formData.email }
-            : d
-        )
-      );
-      Alert.alert('Sukses', 'Data dosen berhasil diperbarui!');
+      try {
+        await updateProfile(currentId, formData);
+        await loadData();
+        Alert.alert('Sukses', 'Data dosen berhasil diperbarui!');
+      } catch {
+        Alert.alert('Error', 'Gagal menyimpan perubahan.');
+      }
     } else {
-      const newDosen: User = {
-        id: `d${Date.now()}`,
-        name: formData.name,
-        nim_nip: formData.nim_nip,
-        email: formData.email,
-        role: 'dosen',
-      };
-      setDosenList(prev => [...prev, newDosen]);
-      Alert.alert('Sukses', 'Dosen baru berhasil ditambahkan!');
+      navigation.navigate('TambahDosenAdmin');
     }
     setModalVisible(false);
   };
 
   const handleDelete = (id: string, name: string) => {
-    Alert.alert('Konfirmasi', `Yakin ingin menghapus dosen ${name}?`, [
-      { text: 'Batal', style: 'cancel' },
-      {
-        text: 'Hapus',
-        style: 'destructive',
-        onPress: () => {
-          setDosenList(prev => prev.filter(d => d.id !== id));
-          Alert.alert('Dihapus', 'Data dosen berhasil dihapus.');
-        },
-      },
-    ]);
+    confirmDelete('Hapus Dosen', `Yakin ingin menghapus ${name}?`, async () => {
+      try {
+        await deleteUserAdmin(id);
+        await loadData();
+        Alert.alert('Dihapus', 'Data dosen berhasil dihapus.');
+      } catch {
+        Alert.alert('Error', 'Gagal menghapus data.');
+      }
+    });
   };
 
   const renderItem = ({ item }: { item: User }) => (
@@ -91,30 +95,19 @@ const ManajemenDosenScreen = ({ navigation }: any) => {
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{item.name.charAt(0).toUpperCase()}</Text>
         </View>
-        <View style={styles.info}>
-          <Text style={styles.name}>{item.name}</Text>
-          <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>NIP:</Text>
-            <Text style={styles.metaValue}>{item.nim_nip || '-'}</Text>
-          </View>
-          <Text style={styles.email}>{item.email}</Text>
+        <View style={styles.cardInfo}>
+          <Text style={styles.cardName}>{item.name}</Text>
+          <Text style={styles.cardSub}>NIDN. {item.nim_nip || '-'}</Text>
+          <Text style={styles.cardEmail}>{item.email}</Text>
         </View>
       </View>
       <View style={styles.cardActions}>
-        <TouchableOpacity 
-          style={styles.actionBtn} 
-          onPress={() => handleOpenModal(item)}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.actionBtnText}>Edit</Text>
+        <TouchableOpacity style={styles.editBtn} onPress={() => handleOpenModal(item)}>
+          <Text style={styles.editBtnText}>Edit</Text>
         </TouchableOpacity>
         <View style={styles.actionDivider} />
-        <TouchableOpacity 
-          style={styles.actionBtnDanger} 
-          onPress={() => handleDelete(item.id, item.name)}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.actionBtnTextDanger}>Hapus</Text>
+        <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item.id, item.name)}>
+          <Text style={styles.deleteBtnText}>Hapus</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -122,26 +115,14 @@ const ManajemenDosenScreen = ({ navigation }: any) => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={THEME.primary} />
-      
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerContent}>
-          <Text style={styles.headerSubtitle}>ADMIN PANEL</Text>
-          <Text style={styles.headerTitle}>Manajemen Dosen</Text>
-        </View>
-        <TouchableOpacity style={styles.headerAction}>
-          <Ionicons name="search" size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-      </View>
+      {/* Header Minimalis Modern (Flat, Putih) */}
+      <AdminScreenHeader
+        title="Manajemen Dosen"
+        subtitle={`${dosenList.length} Dosen Terdaftar`}
+        onBack={() => navigation.goBack()}
+        variant="white"
+      />
 
-      {/* Stats Bar */}
-      <View style={styles.statsBar}>
-        <Text style={styles.statsLabel}>Total Dosen</Text>
-        <Text style={styles.statsValue}>{dosenList.length}</Text>
-      </View>
-
-      {/* List */}
       <FlatList
         data={dosenList}
         keyExtractor={(item) => item.id}
@@ -150,98 +131,75 @@ const ManajemenDosenScreen = ({ navigation }: any) => {
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Ionicons name="people-outline" size={48} color="#9CA3AF" />
             <Text style={styles.emptyText}>Belum ada data dosen</Text>
-            <TouchableOpacity 
-              style={styles.emptyAction}
-              onPress={() => handleOpenModal()}
-            >
+            <TouchableOpacity style={styles.emptyAction} onPress={() => handleOpenModal()}>
               <Text style={styles.emptyActionText}>Tambah Dosen</Text>
             </TouchableOpacity>
           </View>
         }
       />
 
-      {/* FAB */}
-      <TouchableOpacity 
-        style={styles.fab} 
-        onPress={() => handleOpenModal()} 
-        activeOpacity={0.8}
-      >
-        <Ionicons name="add" size={24} color="#FFFFFF" />
+      {/* FAB Lebih Minimalis */}
+      <TouchableOpacity style={styles.fab} onPress={() => handleOpenModal()} activeOpacity={0.8}>
+        <Ionicons name="add-outline" size={24} color="#FFF" />
       </TouchableOpacity>
 
-      {/* Modal */}
-      <Modal visible={modalVisible} transparent animationType="slide">
-        <KeyboardAvoidingView 
+      {/* Modal Dialog */}
+      <Modal visible={modalVisible} transparent animationType="fade">
+        <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalOverlay}
         >
-          <View style={styles.modalContent}>
+          <View style={styles.modalBox}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {isEdit ? 'Edit Dosen' : 'Tambah Dosen'}
-              </Text>
-              <TouchableOpacity 
-                style={styles.modalClose}
-                onPress={() => setModalVisible(false)}
-              >
-                <Ionicons name="close" size={24} color={THEME.textMuted} />
+              <Text style={styles.modalTitle}>{isEdit ? 'Edit Data Dosen' : 'Tambah Dosen Baru'}</Text>
+              <TouchableOpacity onPress={() => setModalVisible(false)}>
+                <Ionicons name="close-outline" size={22} color="#94A3B8" />
               </TouchableOpacity>
             </View>
-
-            <View style={styles.form}>
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>NIP <Text style={styles.required}>*</Text></Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Contoh: 198001012005011001"
-                  value={formData.nim_nip}
-                  onChangeText={(text) => setFormData(prev => ({ ...prev, nim_nip: text }))}
-                  keyboardType="numeric"
-                  placeholderTextColor="#9CA3AF"
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>Nama Lengkap <Text style={styles.required}>*</Text></Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Masukkan nama beserta gelar"
-                  value={formData.name}
-                  onChangeText={(text) => setFormData(prev => ({ ...prev, name: text }))}
-                  placeholderTextColor="#9CA3AF"
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.label}>Email <Text style={styles.required}>*</Text></Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="nama@universitas.ac.id"
-                  value={formData.email}
-                  onChangeText={(text) => setFormData(prev => ({ ...prev, email: text }))}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  placeholderTextColor="#9CA3AF"
-                />
-              </View>
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Nomor Induk Dosen Nasional (NIDN)</Text>
+              <TextInput
+                style={styles.input}
+                value={formData.nim_nip}
+                onChangeText={t => setFormData({ ...formData, nim_nip: t })}
+                keyboardType="numeric"
+                placeholder="Contoh: 198001012005011001"
+                placeholderTextColor="#94A3B8"
+              />
             </View>
-
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Nama Lengkap beserta Gelar</Text>
+              <TextInput
+                style={styles.input}
+                value={formData.name}
+                onChangeText={t => setFormData({ ...formData, name: t })}
+                placeholder="Masukkan nama lengkap"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Alamat Email Resmi</Text>
+              <TextInput
+                style={styles.input}
+                value={formData.email}
+                onChangeText={t => setFormData({ ...formData, email: t })}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholder="nama@universitas.ac.id"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+            
             <View style={styles.modalFooter}>
-              <TouchableOpacity 
-                style={styles.modalBtnSecondary} 
-                onPress={() => setModalVisible(false)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.modalBtnSecondaryText}>Batal</Text>
+              <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
+                <Text style={styles.cancelBtnText}>Batal</Text>
               </TouchableOpacity>
-              <TouchableOpacity 
-                style={styles.modalBtnPrimary} 
-                onPress={handleSave}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.modalBtnPrimaryText}>Simpan Data</Text>
+              <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
+                <Text style={styles.saveBtnText}>Simpan</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -252,277 +210,118 @@ const ManajemenDosenScreen = ({ navigation }: any) => {
 };
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    backgroundColor: THEME.bg 
-  },
+  container: { flex: 1, backgroundColor: '#FAFAFA' },
 
-  // Header
-  header: {
-    backgroundColor: THEME.primary,
-    paddingTop: Platform.OS === 'ios' ? 52 : 42,
-    paddingBottom: 20,
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-  },
-  headerContent: {
-    flex: 1,
-  },
-  headerSubtitle: {
-    color: '#86EFAC',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    marginBottom: 4,
-  },
-  headerTitle: {
-    color: '#FFFFFF',
-    fontSize: 22,
-    fontWeight: '700',
-  },
-  headerAction: {
-    padding: 8,
-  },
+  listContent: { padding: 20, paddingBottom: 100 },
 
-  // Stats Bar
-  statsBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: THEME.bgSubtle,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border,
-  },
-  statsLabel: {
-    fontSize: 13,
-    color: THEME.textMuted,
-    fontWeight: '500',
-  },
-  statsValue: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: THEME.text,
-  },
-
-  // List
-  listContent: {
-    padding: 20,
-    paddingBottom: 100,
-  },
+  // ── Card Item Dosen ───────────────────────────────────────
   card: {
-    backgroundColor: THEME.bg,
-    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: '#E2E8F0',
     marginBottom: 12,
     overflow: 'hidden',
   },
-  cardContent: {
-    flexDirection: 'row',
-    padding: 16,
-  },
+  cardContent: { flexDirection: 'row', padding: 16, alignItems: 'center' },
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: THEME.primaryLight,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#F1F5F9',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 14,
   },
-  avatarText: {
-    color: THEME.primaryDark,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  info: {
-    flex: 1,
-  },
-  name: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: THEME.text,
-    marginBottom: 6,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    marginBottom: 4,
-  },
-  metaLabel: {
-    fontSize: 12,
-    color: THEME.textMuted,
-    marginRight: 4,
-  },
-  metaValue: {
-    fontSize: 12,
-    color: THEME.text,
-    fontWeight: '500',
-  },
-  email: {
-    fontSize: 12,
-    color: THEME.textMuted,
-  },
+  avatarText: { color: '#475569', fontSize: 15, fontWeight: '700' },
+  cardInfo: { flex: 1 },
+  cardName: { fontSize: 14, fontWeight: '600', color: '#1E293B', marginBottom: 2 },
+  cardSub: { fontSize: 12, color: '#64748B', marginBottom: 1 },
+  cardEmail: { fontSize: 12, color: '#94A3B8' },
+
+  // Tombol aksi diubah menjadi teks bersih tanpa icon kecil
   cardActions: {
     flexDirection: 'row',
     borderTopWidth: 1,
-    borderTopColor: THEME.border,
-    backgroundColor: THEME.bgSubtle,
+    borderTopColor: '#F1F5F9',
   },
-  actionBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderRightWidth: 1,
-    borderRightColor: THEME.border,
-  },
-  actionBtnDanger: {
-    flex: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  actionDivider: {
-    width: 1,
-    backgroundColor: THEME.border,
-  },
-  actionBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: THEME.primary,
-  },
-  actionBtnTextDanger: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: THEME.danger,
-  },
+  editBtn: { flex: 1, alignItems: 'center', paddingVertical: 12 },
+  editBtnText: { color: '#334155', fontWeight: '600', fontSize: 13 },
+  actionDivider: { width: 1, backgroundColor: '#F1F5F9' },
+  deleteBtn: { flex: 1, alignItems: 'center', paddingVertical: 12 },
+  deleteBtnText: { color: '#EF4444', fontWeight: '500', fontSize: 13 },
 
-  // Empty State
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 60,
-  },
-  emptyText: {
-    fontSize: 14,
-    color: THEME.textMuted,
-    marginTop: 16,
-    marginBottom: 20,
-  },
+  emptyState: { alignItems: 'center', paddingVertical: 80 },
+  emptyText: { fontSize: 14, color: '#94A3B8', marginBottom: 16 },
   emptyAction: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    backgroundColor: THEME.primaryLight,
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: 8,
   },
-  emptyActionText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: THEME.primaryDark,
-  },
+  emptyActionText: { color: '#334155', fontWeight: '600', fontSize: 13 },
 
-  // FAB
+  // ── Floating Action Button (FAB) ──────────────────────────
   fab: {
     position: 'absolute',
-    bottom: 90,
+    bottom: 24,
     right: 20,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: THEME.primary,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: ADMIN_COLOR,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: THEME.primary,
+    shadowColor: ADMIN_COLOR,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 6,
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 4,
   },
 
-  // Modal
+  // ── Modal Form ───────────────────────────────────────────
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: 'rgba(15, 23, 42, 0.3)',
     justifyContent: 'flex-end',
   },
-  modalContent: {
-    backgroundColor: THEME.bg,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
-    maxHeight: '85%',
+  modalBox: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: Platform.OS === 'ios' ? 44 : 24,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 24,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border,
   },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: THEME.text,
-  },
-  modalClose: {
-    padding: 4,
-  },
-  form: {
-    marginBottom: 24,
-  },
-  inputGroup: {
-    marginBottom: 20,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: THEME.text,
-    marginBottom: 8,
-  },
-  required: {
-    color: THEME.danger,
-  },
+  modalTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
+  inputGroup: { marginBottom: 16 },
+  inputLabel: { fontSize: 12, fontWeight: '600', color: '#64748B', marginBottom: 6 },
   input: {
-    backgroundColor: THEME.bgSubtle,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: THEME.border,
-    borderRadius: 10,
-    paddingVertical: 13,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
     paddingHorizontal: 14,
+    paddingVertical: 11,
     fontSize: 14,
-    color: THEME.text,
+    color: '#0F172A',
   },
   modalFooter: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: 12,
+    marginTop: 12,
+    gap: 8,
   },
-  modalBtnSecondary: {
-    paddingVertical: 13,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-  },
-  modalBtnSecondaryText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: THEME.textMuted,
-  },
-  modalBtnPrimary: {
-    backgroundColor: THEME.primary,
-    paddingVertical: 13,
-    paddingHorizontal: 24,
-    borderRadius: 10,
-  },
-  modalBtnPrimaryText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
+  cancelBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
+  cancelBtnText: { color: '#64748B', fontWeight: '600', fontSize: 14 },
+  saveBtn: { backgroundColor: ADMIN_COLOR, paddingVertical: 10, paddingHorizontal: 20, borderRadius: 8 },
+  saveBtnText: { color: '#FFF', fontWeight: '600', fontSize: 14 },
 });
 
 export default ManajemenDosenScreen;

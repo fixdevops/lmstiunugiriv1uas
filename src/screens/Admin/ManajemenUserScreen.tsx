@@ -1,129 +1,138 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Platform, Modal, TextInput, Alert } from 'react-native';
+import {
+  View, Text, StyleSheet, FlatList, TouchableOpacity,
+  Platform, Modal, TextInput, Alert, KeyboardAvoidingView, ScrollView
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { mockDosen, mockMahasiswa, mockKelas, mockMatkul } from '../../data/mockData';
-import { User } from '../../types';
+import { fetchKelas, fetchMatkul, fetchProfilesByRole, updateProfile, deleteUserAdmin, updateUserPasswordAdmin, updateDosenMatkulAdmin } from '../../services/lmsApi';
+import { confirmDelete } from '../../utils/alertUtils';
+import { useRealtimeRefresh } from '../../hooks/useRealtimeRefresh';
+import { User, Kelas, Matkul } from '../../types';
 
 const ManajemenUserScreen = ({ navigation }: any) => {
   const [activeTab, setActiveTab] = useState<'dosen' | 'mahasiswa'>('dosen');
-  const [dosenList, setDosenList] = useState<User[]>(mockDosen);
-  const [mhsList, setMhsList] = useState<User[]>(mockMahasiswa);
+  const [dosenList, setDosenList] = useState<User[]>([]);
+  const [mhsList, setMhsList] = useState<User[]>([]);
+  const [kelasList, setKelasList] = useState<Kelas[]>([]);
+  const [matkulList, setMatkulList] = useState<Matkul[]>([]);
   const [selectedKelas, setSelectedKelas] = useState<string>('all');
   const [modalVisible, setModalVisible] = useState(false);
   const [editTarget, setEditTarget] = useState<'dosen' | 'mahasiswa'>('dosen');
   const [currentId, setCurrentId] = useState('');
-  const [form, setForm] = useState({ name: '', nim_nip: '', email: '' });
+  const [form, setForm] = useState({ name: '', nim_nip: '', email: '', password: '' });
+  
+  const [selectedMatkulList, setSelectedMatkulList] = useState<string[]>([]);
+  const [isMatkulDropdownOpen, setIsMatkulDropdownOpen] = useState(false);
 
-  // Sinkronisasi data saat layar difokuskan kembali (setelah menambahkan data baru)
+  const loadData = React.useCallback(async () => {
+    try {
+      const [dosen, mhs, kelas, matkul] = await Promise.all([
+        fetchProfilesByRole('dosen'),
+        fetchProfilesByRole('mahasiswa'),
+        fetchKelas(),
+        fetchMatkul(),
+      ]);
+      setDosenList(dosen);
+      setMhsList(mhs);
+      setKelasList(kelas);
+      setMatkulList(matkul);
+    } catch (e) {
+      Alert.alert('Error', 'Gagal memuat data dari server.');
+    }
+  }, []);
+
   useFocusEffect(
     React.useCallback(() => {
-      setDosenList([...mockDosen]);
-      setMhsList([...mockMahasiswa]);
-    }, [])
+      loadData();
+    }, [loadData])
+  );
+
+  useRealtimeRefresh(
+    ['profiles', 'dosen_kelas', 'dosen_matkul', 'kelas', 'matkul'],
+    loadData
   );
 
   const handleEdit = (item: User, type: 'dosen' | 'mahasiswa') => {
     setEditTarget(type);
     setCurrentId(item.id);
-    setForm({ name: item.name, nim_nip: item.nim_nip || '', email: item.email });
+    setForm({ name: item.name, nim_nip: item.nim_nip || '', email: item.email, password: '' });
+    setSelectedMatkulList(item.matkul_ids || []);
+    setIsMatkulDropdownOpen(false);
     setModalVisible(true);
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!form.name || !form.nim_nip || !form.email) {
-      Alert.alert('Error', 'Semua field harus diisi!');
+      Alert.alert('Error', 'Semua field wajib harus diisi!');
       return;
     }
-    if (editTarget === 'dosen') {
-      // Update state local
-      setDosenList(prev => prev.map(d => d.id === currentId ? { ...d, ...form } : d));
-      // Update data global mock
-      const idx = mockDosen.findIndex(d => d.id === currentId);
-      if (idx !== -1) {
-        mockDosen[idx] = { ...mockDosen[idx], ...form };
-      }
-    } else {
-      // Update state local
-      setMhsList(prev => prev.map(m => m.id === currentId ? { ...m, ...form } : m));
-      // Update data global mock
-      const idx = mockMahasiswa.findIndex(m => m.id === currentId);
-      if (idx !== -1) {
-        mockMahasiswa[idx] = { ...mockMahasiswa[idx], ...form };
-      }
+    if (form.password && form.password.length < 6) {
+      Alert.alert('Error', 'Password minimal 6 karakter.');
+      return;
     }
-    setModalVisible(false);
-    Alert.alert('Sukses', 'Data berhasil diperbarui!');
+    try {
+      await updateProfile(currentId, {
+        name: form.name,
+        nim_nip: form.nim_nip,
+        email: form.email,
+      });
+
+      if (form.password) {
+        await updateUserPasswordAdmin(currentId, form.password);
+      }
+
+      if (editTarget === 'dosen') {
+        await updateDosenMatkulAdmin(currentId, selectedMatkulList);
+      }
+
+      await loadData();
+      setModalVisible(false);
+      Alert.alert('Sukses', 'Data berhasil diperbarui!');
+    } catch {
+      Alert.alert('Error', 'Gagal menyimpan perubahan.');
+    }
   };
 
   const handleDelete = (id: string, name: string, type: 'dosen' | 'mahasiswa') => {
-    Alert.alert('Konfirmasi Hapus', `Yakin ingin menghapus ${name}?`, [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Hapus', style: 'destructive', onPress: () => {
-        if (type === 'dosen') {
-          setDosenList(prev => prev.filter(d => d.id !== id));
-          const idx = mockDosen.findIndex(d => d.id === id);
-          if (idx !== -1) mockDosen.splice(idx, 1);
-        } else {
-          setMhsList(prev => prev.filter(m => m.id !== id));
-          const idx = mockMahasiswa.findIndex(m => m.id === id);
-          if (idx !== -1) mockMahasiswa.splice(idx, 1);
-        }
-      }},
-    ]);
+    confirmDelete('Hapus Data', `Yakin ingin menghapus ${name}?`, async () => {
+      try {
+        await deleteUserAdmin(id);
+        await loadData();
+      } catch (error: any) {
+        Alert.alert('Error', error.message || 'Gagal menghapus data.');
+      }
+    });
   };
 
-  // Filter mahasiswa berdasarkan kelas yang dipilih
   const filteredMahasiswa = selectedKelas === 'all'
     ? mhsList
     : mhsList.filter(m => m.kelas_id === selectedKelas);
 
-  const selectedKelasNama = selectedKelas === 'all'
-    ? 'Semua Kelas'
-    : `Kelas ${mockKelas.find(k => k.id === selectedKelas)?.nama || ''}`;
-
   const renderDosenItem = ({ item }: { item: User }) => {
-    const kelasDiampu = item.kelas_ids
-      ? item.kelas_ids.map(id => mockKelas.find(k => k.id === id)?.nama).filter(Boolean).join(', ')
-      : '';
-
-    const matkulDiampu = item.matkul_ids
-      ? item.matkul_ids.map(id => mockMatkul.find(m => m.id === id)?.nama).filter(Boolean).join(', ')
-      : '';
+    const kelasDiampu = item.kelas_ids?.map(id => kelasList.find(k => k.id === id)?.nama).filter(Boolean).join(', ');
+    const matkulDiampu = item.matkul_ids?.map(id => matkulList.find(m => m.id === id)?.nama).filter(Boolean).join(', ');
 
     return (
       <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <View style={[styles.avatarContainer, { backgroundColor: '#0284C7' }]}>
-            <Ionicons name="person" size={24} color="#FFF" />
+        <View style={styles.cardContent}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{item.name.charAt(0).toUpperCase()}</Text>
           </View>
           <View style={styles.cardInfo}>
-            <Text style={styles.nameText}>{item.name}</Text>
-            <Text style={styles.nipText}>NIP: {item.nim_nip || '-'}</Text>
-            <Text style={styles.emailText}>{item.email}</Text>
-            <View style={styles.badgeRow}>
-              {kelasDiampu ? (
-                <View style={styles.dosenKelasBadge}>
-                  <Ionicons name="school-outline" size={13} color="#0369A1" style={{ marginRight: 4 }} />
-                  <Text style={styles.dosenKelasText}>Kelas: {kelasDiampu}</Text>
-                </View>
-              ) : null}
-              {matkulDiampu ? (
-                <View style={styles.dosenMatkulBadge}>
-                  <Ionicons name="book-outline" size={13} color="#047857" style={{ marginRight: 4 }} />
-                  <Text style={styles.dosenMatkulText}>{matkulDiampu}</Text>
-                </View>
-              ) : null}
-            </View>
+            <Text style={styles.cardName}>{item.name}</Text>
+            <Text style={styles.cardSub}>NIDN. {item.nim_nip || '-'}</Text>
+            <Text style={styles.cardSub}>{item.email}</Text>
+            {kelasDiampu ? <View style={styles.tag}><Text style={styles.tagText}>Kelas: {kelasDiampu}</Text></View> : null}
+            {matkulDiampu ? <View style={styles.tag}><Text style={styles.tagText}>{matkulDiampu}</Text></View> : null}
           </View>
         </View>
-        <View style={styles.actionRow}>
+        <View style={styles.cardActions}>
           <TouchableOpacity style={styles.editBtn} onPress={() => handleEdit(item, 'dosen')}>
-            <Ionicons name="create-outline" size={16} color="#0284C7" />
             <Text style={styles.editBtnText}>Edit</Text>
           </TouchableOpacity>
+          <View style={styles.actionDivider} />
           <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item.id, item.name, 'dosen')}>
-            <Ionicons name="trash-outline" size={16} color="#EF4444" />
             <Text style={styles.deleteBtnText}>Hapus</Text>
           </TouchableOpacity>
         </View>
@@ -131,25 +140,24 @@ const ManajemenUserScreen = ({ navigation }: any) => {
     );
   };
 
-  const renderMahasiswaItem = ({ item }: { item: User }) => (
+  const renderMhsItem = ({ item }: { item: User }) => (
     <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <View style={[styles.avatarContainer, { backgroundColor: '#CA8A04' }]}>
-          <Ionicons name="person" size={24} color="#FFF" />
+      <View style={styles.cardContent}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{item.name.charAt(0).toUpperCase()}</Text>
         </View>
         <View style={styles.cardInfo}>
-          <Text style={styles.nameText}>{item.name}</Text>
-          <Text style={styles.nipText}>NIM: {item.nim_nip || '-'}</Text>
-          <Text style={styles.emailText}>{item.email}</Text>
+          <Text style={styles.cardName}>{item.name}</Text>
+          <Text style={styles.cardSub}>NIM. {item.nim_nip || '-'}</Text>
+          <Text style={styles.cardSub}>{item.email}</Text>
         </View>
       </View>
-      <View style={styles.actionRow}>
+      <View style={styles.cardActions}>
         <TouchableOpacity style={styles.editBtn} onPress={() => handleEdit(item, 'mahasiswa')}>
-          <Ionicons name="create-outline" size={16} color="#0284C7" />
           <Text style={styles.editBtnText}>Edit</Text>
         </TouchableOpacity>
+        <View style={styles.actionDivider} />
         <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item.id, item.name, 'mahasiswa')}>
-          <Ionicons name="trash-outline" size={16} color="#EF4444" />
           <Text style={styles.deleteBtnText}>Hapus</Text>
         </TouchableOpacity>
       </View>
@@ -160,20 +168,18 @@ const ManajemenUserScreen = ({ navigation }: any) => {
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Manajemen Pengguna</Text>
-        
-        {/* Toggle Switch */}
-        <View style={styles.toggleContainer}>
-          <TouchableOpacity 
-            style={[styles.toggleBtn, activeTab === 'dosen' && styles.toggleBtnActive]}
+        <View style={styles.tabSwitch}>
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'dosen' && styles.tabActive]}
             onPress={() => setActiveTab('dosen')}
           >
-            <Text style={[styles.toggleText, activeTab === 'dosen' && styles.toggleTextActive]}>Dosen</Text>
+            <Text style={[styles.tabText, activeTab === 'dosen' && styles.tabTextActive]}>Dosen</Text>
           </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.toggleBtn, activeTab === 'mahasiswa' && styles.toggleBtnActive]}
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'mahasiswa' && styles.tabActive]}
             onPress={() => setActiveTab('mahasiswa')}
           >
-            <Text style={[styles.toggleText, activeTab === 'mahasiswa' && styles.toggleTextActive]}>Mahasiswa</Text>
+            <Text style={[styles.tabText, activeTab === 'mahasiswa' && styles.tabTextActive]}>Mahasiswa</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -185,88 +191,156 @@ const ManajemenUserScreen = ({ navigation }: any) => {
           renderItem={renderDosenItem}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
-          ListHeaderComponent={<Text style={styles.sectionHeaderTitle}>Total Dosen: {dosenList.length} Orang</Text>}
+          ListHeaderComponent={<Text style={styles.listHeader}>Total Dosen: {dosenList.length} Orang</Text>}
         />
       ) : (
         <FlatList
           data={filteredMahasiswa}
           keyExtractor={(item) => item.id}
-          renderItem={renderMahasiswaItem}
+          renderItem={renderMhsItem}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={
             <View>
-              {/* Dropdown Filter Kelas */}
-              <View style={styles.dropdownWrapper}>
-                <Text style={styles.dropdownLabel}>Filter Kelas</Text>
-                <View style={styles.dropdownContainer}>
+              <View style={styles.filterRow}>
+                <TouchableOpacity
+                  style={[styles.filterOption, selectedKelas === 'all' && styles.filterOptionActive]}
+                  onPress={() => setSelectedKelas('all')}
+                >
+                  <Text style={[styles.filterText, selectedKelas === 'all' && styles.filterTextActive]}>Semua</Text>
+                </TouchableOpacity>
+                {kelasList.map(k => (
                   <TouchableOpacity
-                    style={[styles.dropdownOption, selectedKelas === 'all' && styles.dropdownOptionActive]}
-                    onPress={() => setSelectedKelas('all')}
+                    key={k.id}
+                    style={[styles.filterOption, selectedKelas === k.id && styles.filterOptionActive]}
+                    onPress={() => setSelectedKelas(k.id)}
                   >
-                    <Text style={[styles.dropdownOptionText, selectedKelas === 'all' && styles.dropdownOptionTextActive]}>Semua</Text>
+                    <Text style={[styles.filterText, selectedKelas === k.id && styles.filterTextActive]}>{k.nama}</Text>
                   </TouchableOpacity>
-                  {mockKelas.map(kelas => (
-                    <TouchableOpacity
-                      key={kelas.id}
-                      style={[styles.dropdownOption, selectedKelas === kelas.id && styles.dropdownOptionActive]}
-                      onPress={() => setSelectedKelas(kelas.id)}
-                    >
-                      <Text style={[styles.dropdownOptionText, selectedKelas === kelas.id && styles.dropdownOptionTextActive]}>
-                        {kelas.nama}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+                ))}
               </View>
-              {/* Header info */}
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionHeaderTitle}>{selectedKelasNama}</Text>
-                <View style={styles.badgeCount}>
-                  <Text style={styles.badgeText}>{filteredMahasiswa.length} Siswa</Text>
-                </View>
-              </View>
+              <Text style={styles.listHeader}>
+                {selectedKelas === 'all' ? 'Semua Kelas' : `Kelas ${kelasList.find(k => k.id === selectedKelas)?.nama}`}
+                {' '}· {filteredMahasiswa.length} Mahasiswa
+              </Text>
             </View>
           }
         />
       )}
 
-      {/* FAB untuk tambah cepat berdasarkan tab aktif */}
-      <TouchableOpacity 
-        style={[styles.fab, { backgroundColor: activeTab === 'dosen' ? '#064E3B' : '#B45309' }]} 
+      <TouchableOpacity
+        style={styles.fab}
         onPress={() => navigation.navigate(activeTab === 'dosen' ? 'TambahDosenAdmin' : 'TambahMahasiswaAdmin')}
         activeOpacity={0.8}
       >
-        <Ionicons name="add" size={30} color="#FFF" />
+        <Ionicons name="add" size={26} color="#FFF" />
       </TouchableOpacity>
 
-      {/* Modal Edit */}
-      <Modal visible={modalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>{editTarget === 'dosen' ? 'Edit Data Dosen' : 'Edit Data Mahasiswa'}</Text>
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>{editTarget === 'dosen' ? 'NIP' : 'NIM'}</Text>
-              <TextInput style={styles.input} value={form.nim_nip} onChangeText={t => setForm({...form, nim_nip: t})} keyboardType="numeric" />
-            </View>
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Nama Lengkap</Text>
-              <TextInput style={styles.input} value={form.name} onChangeText={t => setForm({...form, name: t})} />
-            </View>
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Email</Text>
-              <TextInput style={styles.input} value={form.email} onChangeText={t => setForm({...form, email: t})} keyboardType="email-address" />
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 10 }}>
-              <TouchableOpacity onPress={() => setModalVisible(false)} style={{ paddingVertical: 12, paddingHorizontal: 20, marginRight: 10 }}>
-                <Text style={{ color: '#64748B', fontWeight: 'bold', fontSize: 15 }}>Batal</Text>
+      <Modal visible={modalVisible} transparent animationType="fade">
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {editTarget === 'dosen' ? 'Edit Data Dosen' : 'Edit Data Mahasiswa'}
+              </Text>
+              <TouchableOpacity onPress={() => setModalVisible(false)}>
+                <Ionicons name="close" size={24} color="#64748B" />
               </TouchableOpacity>
-              <TouchableOpacity onPress={handleSaveEdit} style={{ backgroundColor: '#064E3B', paddingVertical: 12, paddingHorizontal: 25, borderRadius: 10 }}>
-                <Text style={{ color: '#FFF', fontWeight: 'bold', fontSize: 15 }}>Simpan</Text>
+            </View>
+            <ScrollView contentContainerStyle={{ paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{editTarget === 'dosen' ? 'NIDN' : 'NIM'}</Text>
+                <TextInput
+                  style={styles.input}
+                  value={form.nim_nip}
+                  onChangeText={t => setForm({ ...form, nim_nip: t })}
+                  keyboardType="numeric"
+                />
+              </View>
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Nama Lengkap</Text>
+                <TextInput
+                  style={styles.input}
+                  value={form.name}
+                  onChangeText={t => setForm({ ...form, name: t })}
+                />
+              </View>
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Email</Text>
+                <TextInput
+                  style={styles.input}
+                  value={form.email}
+                  onChangeText={t => setForm({ ...form, email: t })}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+              </View>
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Password Baru (Opsional)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={form.password}
+                  onChangeText={t => setForm({ ...form, password: t })}
+                  placeholder="Kosongkan jika tidak diubah"
+                  secureTextEntry
+                />
+              </View>
+
+              {editTarget === 'dosen' && (
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Mata Kuliah</Text>
+                  <TouchableOpacity
+                    style={styles.dropdownSelector}
+                    onPress={() => setIsMatkulDropdownOpen(!isMatkulDropdownOpen)}
+                  >
+                    <Text style={styles.dropdownSelectorText}>
+                      {selectedMatkulList.length === 0
+                        ? 'Pilih Mata Kuliah...'
+                        : `${selectedMatkulList.length} terpilih`}
+                    </Text>
+                    <Ionicons name={isMatkulDropdownOpen ? 'chevron-up' : 'chevron-down'} size={20} color="#64748B" />
+                  </TouchableOpacity>
+                  {isMatkulDropdownOpen && (
+                    <View style={styles.dropdownListContainer}>
+                      {matkulList.map((matkul) => {
+                        const isSelected = selectedMatkulList.includes(matkul.id);
+                        return (
+                          <TouchableOpacity
+                            key={matkul.id}
+                            style={[styles.dropdownItem, isSelected && styles.dropdownItemActive]}
+                            onPress={() => {
+                              setSelectedMatkulList((prev) =>
+                                isSelected ? prev.filter((id) => id !== matkul.id) : [...prev, matkul.id]
+                              );
+                            }}
+                          >
+                            <Ionicons
+                              name={isSelected ? 'checkbox' : 'square-outline'}
+                              size={20}
+                              color={isSelected ? '#0F172A' : '#CBD5E1'}
+                              style={{ marginRight: 10 }}
+                            />
+                            <Text style={[styles.dropdownItemText, isSelected && styles.dropdownItemTextActive]}>
+                              {matkul.kode} - {matkul.nama}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
+              )}
+            </ScrollView>
+            <View style={styles.modalFooter}>
+              <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
+                <Text style={styles.cancelBtnText}>Batal</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.saveBtn} onPress={handleSaveEdit}>
+                <Text style={styles.saveBtnText}>Simpan</Text>
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -275,131 +349,62 @@ const ManajemenUserScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FAFAFA' },
   header: {
-    backgroundColor: '#064E3B',
-    paddingTop: Platform.OS === 'ios' ? 60 : 50,
+    backgroundColor: '#10B981',
+    paddingTop: Platform.OS === 'ios' ? 56 : 44,
     paddingBottom: 20,
     paddingHorizontal: 20,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
   },
-  headerTitle: { color: '#FFF', fontSize: 22, fontWeight: 'bold', marginBottom: 20, textAlign: 'center' },
-  toggleContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#047857',
-    borderRadius: 12,
-    padding: 4,
+  headerTitle: {
+    color: '#FFF', fontSize: 20, fontWeight: '700', marginBottom: 16,
+    alignSelf: 'flex-start', textAlign: 'left', width: '100%',
   },
-  toggleBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-    borderRadius: 8,
-  },
-  toggleBtnActive: { backgroundColor: '#FFF' },
-  toggleText: { color: '#D1FAE5', fontWeight: 'bold', fontSize: 15 },
-  toggleTextActive: { color: '#064E3B' },
+  tabSwitch: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 10, padding: 4 },
+  tab: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 8 },
+  tabActive: { backgroundColor: '#FFF' },
+  tabText: { color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 13 },
+  tabTextActive: { color: '#0F172A', fontWeight: '700' },
   listContent: { padding: 20, paddingBottom: 100 },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 15,
-    marginTop: 10,
-  },
-  sectionHeaderTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#0F172A',
-  },
-  badgeCount: {
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  badgeText: {
-    color: '#D97706',
-    fontWeight: 'bold',
-    fontSize: 12,
-  },
-  card: { backgroundColor: '#FFF', borderRadius: 16, padding: 16, marginBottom: 15, elevation: 2 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 15 },
-  avatarContainer: { width: 50, height: 50, borderRadius: 25, justifyContent: 'center', alignItems: 'center', marginRight: 15 },
+  listHeader: { fontSize: 13, fontWeight: '600', color: '#64748B', marginBottom: 14, marginTop: 4 },
+  filterRow: { flexDirection: 'row', gap: 8, marginBottom: 16, flexWrap: 'wrap' },
+  filterOption: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8, backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#E2E8F0' },
+  filterOptionActive: { backgroundColor: '#0F172A', borderColor: '#0F172A' },
+  filterText: { color: '#64748B', fontWeight: '500', fontSize: 13 },
+  filterTextActive: { color: '#FFFFFF', fontWeight: '600' },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0', marginBottom: 12 },
+  cardContent: { flexDirection: 'row', padding: 16 },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center', marginRight: 14 },
+  avatarText: { fontSize: 15, fontWeight: '700', color: '#475569' },
   cardInfo: { flex: 1 },
-  nameText: { fontSize: 16, fontWeight: 'bold', color: '#0F172A', marginBottom: 4 },
-  nipText: { fontSize: 13, color: '#64748B', marginBottom: 2 },
-  emailText: { fontSize: 13, color: '#64748B' },
-  actionRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingTop: 12 },
-  editBtn: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 8, backgroundColor: '#F0F9FF', borderRadius: 8, marginRight: 8 },
-  editBtnText: { color: '#0284C7', fontWeight: 'bold', marginLeft: 6, fontSize: 14 },
-  deleteBtn: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 8, backgroundColor: '#FEF2F2', borderRadius: 8, marginLeft: 8 },
-  deleteBtnText: { color: '#EF4444', fontWeight: 'bold', marginLeft: 6, fontSize: 14 },
-  fab: { position: 'absolute', bottom: 30, right: 25, width: 60, height: 60, borderRadius: 30, justifyContent: 'center', alignItems: 'center', elevation: 5 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
-  modalContent: { backgroundColor: '#FFF', borderRadius: 20, padding: 25 },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', color: '#0F172A', marginBottom: 20, textAlign: 'center' },
-  inputGroup: { marginBottom: 15 },
-  label: { fontSize: 14, color: '#475569', marginBottom: 6, fontWeight: '600' },
-  input: { backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, padding: 12, fontSize: 15, color: '#0F172A' },
-  dropdownWrapper: { marginBottom: 15 },
-  dropdownLabel: { fontSize: 14, color: '#475569', fontWeight: '600', marginBottom: 10 },
-  dropdownContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 14,
-    padding: 4,
-  },
-  dropdownOption: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-    borderRadius: 10,
-  },
-  dropdownOptionActive: {
-    backgroundColor: '#064E3B',
-    shadowColor: '#064E3B',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  dropdownOptionText: { color: '#64748B', fontWeight: '600', fontSize: 14 },
-  dropdownOptionTextActive: { color: '#FFF' },
-  dosenKelasBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#E0F2FE',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-    marginTop: 6,
-  },
-  dosenKelasText: {
-    color: '#0369A1',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  badgeRow: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    marginTop: 6,
-  },
-  dosenMatkulBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#D1FAE5',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-    marginTop: 4,
-  },
-  dosenMatkulText: {
-    color: '#047857',
-    fontSize: 11,
-    fontWeight: '600',
-  },
+  cardName: { fontSize: 14, fontWeight: '600', color: '#1E293B', marginBottom: 2 },
+  cardSub: { fontSize: 12, color: '#64748B', marginBottom: 2 },
+  tag: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: '#F1F5F9', marginTop: 6 },
+  tagText: { fontSize: 11, fontWeight: '500', color: '#475569' },
+  cardActions: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#F1F5F9' },
+  editBtn: { flex: 1, alignItems: 'center', paddingVertical: 12 },
+  editBtnText: { color: '#334155', fontWeight: '600', fontSize: 13 },
+  actionDivider: { width: 1, backgroundColor: '#F1F5F9' },
+  deleteBtn: { flex: 1, alignItems: 'center', paddingVertical: 12 },
+  deleteBtnText: { color: '#EF4444', fontWeight: '500', fontSize: 13 },
+  fab: { position: 'absolute', bottom: 24, right: 20, width: 50, height: 50, borderRadius: 25, backgroundColor: '#10B981', justifyContent: 'center', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 6, elevation: 4 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.4)', justifyContent: 'flex-end' },
+  modalBox: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 24, paddingTop: 24, paddingBottom: Platform.OS === 'ios' ? 44 : 24 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
+  modalTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
+  inputGroup: { marginBottom: 16 },
+  inputLabel: { fontSize: 12, fontWeight: '600', color: '#64748B', marginBottom: 6 },
+  input: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 11, fontSize: 14, color: '#0F172A' },
+  modalFooter: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 12, gap: 8 },
+  cancelBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
+  cancelBtnText: { color: '#64748B', fontWeight: '600', fontSize: 14 },
+  saveBtn: { backgroundColor: '#0F172A', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 8 },
+  saveBtnText: { color: '#FFFFFF', fontWeight: '600' },
+  dropdownSelector: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 12, backgroundColor: '#FFF' },
+  dropdownSelectorText: { fontSize: 14, color: '#334155' },
+  dropdownListContainer: { marginTop: 4, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 8, backgroundColor: '#FFF', maxHeight: 150 },
+  dropdownItem: { flexDirection: 'row', alignItems: 'center', padding: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  dropdownItemActive: { backgroundColor: '#F8FAFC' },
+  dropdownItemText: { fontSize: 14, color: '#475569', flex: 1 },
+  dropdownItemTextActive: { color: '#0F172A', fontWeight: '500' },
 });
 
 export default ManajemenUserScreen;

@@ -1,506 +1,384 @@
 import React, { useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  TextInput,
-  Modal,
-  Alert,
-  Platform,
-  KeyboardAvoidingView,
-  ScrollView,
+  View, Text, StyleSheet, FlatList, TouchableOpacity,
+  TextInput, Modal, Alert, Platform, KeyboardAvoidingView, ScrollView,
 } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
-import { mockPengumuman, Pengumuman } from '../../data/mockData';
+import { Ionicons } from '@expo/vector-icons';
+import AdminScreenHeader from '../../components/AdminScreenHeader';
+import { useFocusEffect } from '@react-navigation/native';
+import { fetchPengumuman, createPengumuman, updatePengumuman, deletePengumuman } from '../../services/lmsApi';
+import { fetchKelas } from '../../services/lmsApi';
+import { confirmDelete } from '../../utils/alertUtils';
+import { useRealtimeRefresh } from '../../hooks/useRealtimeRefresh';
+import { outerContainerStyle, innerContainerStyle } from '../../utils/responsive';
+import type { Pengumuman } from '../../types/lms';
+import type { Kelas } from '../../types';
 
-type TargetType = 'Semua' | 'Dosen' | 'Mahasiswa';
+const PRIMARY = '#10B981';
 
-const PengumumanScreen = () => {
-  const [pengumumanList, setPengumumanList] = useState<Pengumuman[]>([...mockPengumuman]);
+const PengumumanScreen = ({ navigation }: any) => {
+  const [pengumumanList, setPengumumanList] = useState<Pengumuman[]>([]);
+  const [kelasList, setKelasList] = useState<Kelas[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
 
   // Form state
   const [formJudul, setFormJudul] = useState('');
   const [formIsi, setFormIsi] = useState('');
-  const [formTarget, setFormTarget] = useState<TargetType>('Semua');
+  // Target: 'semua' | kelas_id
+  const [formTarget, setFormTarget] = useState<'semua' | string>('semua');
+  const [targetDropdownOpen, setTargetDropdownOpen] = useState(false);
 
-  const targetOptions: TargetType[] = ['Semua', 'Dosen', 'Mahasiswa'];
-
-  const getTargetBadgeStyle = (target: TargetType) => {
-    switch (target) {
-      case 'Semua':
-        return { bg: '#ECFDF5', text: colors.primaryDark };
-      case 'Dosen':
-        return { bg: '#EFF6FF', text: '#2563EB' };
-      case 'Mahasiswa':
-        return { bg: '#FEF9C3', text: '#92400E' };
-      default:
-        return { bg: '#F3F4F6', text: '#6B7280' };
+  const loadData = React.useCallback(async () => {
+    try {
+      const [pengumuman, kelas] = await Promise.all([
+        fetchPengumuman(),
+        fetchKelas(),
+      ]);
+      setPengumumanList(pengumuman);
+      setKelasList(kelas);
+    } catch {
+      Alert.alert('Error', 'Gagal memuat data.');
     }
-  };
+  }, []);
 
-  const getTargetIcon = (target: TargetType) => {
-    switch (target) {
-      case 'Semua':
-        return 'people';
-      case 'Dosen':
-        return 'briefcase';
-      case 'Mahasiswa':
-        return 'school';
-      default:
-        return 'people';
-    }
-  };
+  useFocusEffect(React.useCallback(() => { loadData(); }, [loadData]));
+  useRealtimeRefresh(['pengumuman'], loadData);
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
-    const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
-    return date.toLocaleDateString('id-ID', options);
+    return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  };
+
+  const getTargetLabel = (item: Pengumuman) => {
+    if (item.kelas_id) {
+      const kelas = kelasList.find((k) => k.id === item.kelas_id);
+      return `Kelas ${kelas?.nama ?? item.kelas_id}`;
+    }
+    return 'Semua Mahasiswa';
   };
 
   const openCreateModal = () => {
+    setEditId(null);
     setFormJudul('');
     setFormIsi('');
-    setFormTarget('Semua');
+    setFormTarget('semua');
+    setTargetDropdownOpen(false);
     setModalVisible(true);
   };
 
-  const handleKirim = () => {
+  const openEditModal = (item: Pengumuman) => {
+    setEditId(item.id);
+    setFormJudul(item.judul);
+    setFormIsi(item.isi);
+    setFormTarget(item.kelas_id ?? 'semua');
+    setTargetDropdownOpen(false);
+    setModalVisible(true);
+  };
+
+  const handleKirim = async () => {
     if (!formJudul.trim() || !formIsi.trim()) {
       Alert.alert('Error', 'Judul dan isi pengumuman harus diisi!');
       return;
     }
-
     const today = new Date().toISOString().split('T')[0];
-    const newPengumuman: Pengumuman = {
-      id: `p${Date.now()}`,
-      judul: formJudul,
-      isi: formIsi,
-      tanggal: today,
-      target: formTarget,
-    };
-
-    setPengumumanList((prev) => [newPengumuman, ...prev]);
-    setModalVisible(false);
-    Alert.alert('Berhasil', `Pengumuman berhasil dikirim ke: ${formTarget}`);
+    const kelasId = formTarget === 'semua' ? null : formTarget;
+    try {
+      if (editId) {
+        await updatePengumuman(editId, {
+          judul: formJudul.trim(),
+          isi: formIsi.trim(),
+          target: 'Mahasiswa',
+          kelas_id: kelasId,
+        });
+      } else {
+        await createPengumuman({
+          judul: formJudul.trim(),
+          isi: formIsi.trim(),
+          tanggal: today,
+          target: 'Mahasiswa',
+          kelas_id: kelasId,
+        } as any);
+      }
+      await loadData();
+      setModalVisible(false);
+      Alert.alert('Berhasil', editId ? 'Pengumuman diperbarui.' : 'Pengumuman berhasil dikirim!');
+    } catch {
+      Alert.alert('Error', 'Gagal menyimpan pengumuman.');
+    }
   };
 
   const handleDelete = (item: Pengumuman) => {
-    Alert.alert(
-      'Konfirmasi Hapus',
-      `Hapus pengumuman "${item.judul}"?`,
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Hapus',
-          style: 'destructive',
-          onPress: () => setPengumumanList((prev) => prev.filter((p) => p.id !== item.id)),
-        },
-      ]
-    );
+    confirmDelete('Konfirmasi Hapus', `Hapus pengumuman "${item.judul}"?`, async () => {
+      try { await deletePengumuman(item.id); await loadData(); }
+      catch { Alert.alert('Error', 'Gagal menghapus pengumuman.'); }
+    });
   };
 
-  const renderPengumumanCard = ({ item }: { item: Pengumuman }) => {
-    const badge = getTargetBadgeStyle(item.target);
-    return (
-      <View style={styles.card}>
-        <View style={styles.cardTop}>
-          <View style={styles.cardIconBox}>
-            <Ionicons name="megaphone" size={22} color="#EA580C" />
-          </View>
-          <View style={styles.cardTopInfo}>
-            <Text style={styles.cardTitle} numberOfLines={2}>
-              {item.judul}
-            </Text>
-            <Text style={styles.cardDate}>{formatDate(item.tanggal)}</Text>
-          </View>
-          <TouchableOpacity
-            style={styles.deleteBtn}
-            onPress={() => handleDelete(item)}
-          >
-            <Ionicons name="trash-outline" size={18} color="#EF4444" />
-          </TouchableOpacity>
-        </View>
-        <Text style={styles.cardIsi} numberOfLines={3}>
-          {item.isi}
-        </Text>
+  const selectedTargetLabel = formTarget === 'semua'
+    ? 'Semua Mahasiswa'
+    : `Kelas ${kelasList.find((k) => k.id === formTarget)?.nama ?? formTarget}`;
+
+  const renderCard = ({ item }: { item: Pengumuman }) => (
+    <View style={styles.card}>
+      {/* Stripe kiri */}
+      <View style={styles.cardStripe} />
+      <View style={styles.cardBody}>
+        <Text style={styles.cardJudul} numberOfLines={2}>{item.judul}</Text>
+        <Text style={styles.cardTanggal}>{formatDate(item.tanggal)}</Text>
+        <Text style={styles.cardIsi} numberOfLines={3}>{item.isi}</Text>
         <View style={styles.cardFooter}>
-          <View style={[styles.targetBadge, { backgroundColor: badge.bg }]}>
-            <Ionicons name={getTargetIcon(item.target) as any} size={14} color={badge.text} />
-            <Text style={[styles.targetBadgeText, { color: badge.text }]}>{item.target}</Text>
+          <View style={styles.targetBadge}>
+            <Ionicons name="people-outline" size={12} color={PRIMARY} />
+            <Text style={styles.targetBadgeText}>{getTargetLabel(item)}</Text>
+          </View>
+          <View style={styles.cardActions}>
+            <TouchableOpacity style={styles.editBtn} onPress={() => openEditModal(item)}>
+              <Ionicons name="pencil-outline" size={14} color="#334155" />
+              <Text style={styles.editBtnText}>Edit</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.delBtn} onPress={() => handleDelete(item)}>
+              <Ionicons name="trash-outline" size={14} color="#EF4444" />
+              <Text style={styles.delBtnText}>Hapus</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </View>
-    );
-  };
+    </View>
+  );
 
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.headerTitle}>Pengumuman</Text>
-            <Text style={styles.headerSubtitle}>
-              {pengumumanList.length} pengumuman terkirim
-            </Text>
-          </View>
-          <View style={styles.headerIconBox}>
-            <MaterialCommunityIcons name="bullhorn-outline" size={28} color="#FFF" />
-          </View>
-        </View>
-      </View>
+    <View style={outerContainerStyle as any}>
+      <View style={[innerContainerStyle as any, { flex: 1 }]}>
 
-      {/* List */}
-      <FlatList
-        data={pengumumanList}
-        keyExtractor={(item) => item.id}
-        renderItem={renderPengumumanCard}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <MaterialCommunityIcons name="bullhorn-variant-outline" size={64} color={colors.border} />
-            <Text style={styles.emptyText}>Belum ada pengumuman</Text>
-          </View>
-        }
-      />
+        <AdminScreenHeader
+          title="Pengumuman"
+          subtitle={`${pengumumanList.length} pengumuman terkirim`}
+          onBack={() => navigation?.goBack?.()}
+        />
 
-      {/* FAB */}
-      <TouchableOpacity style={styles.fab} onPress={openCreateModal} activeOpacity={0.8}>
-        <Ionicons name="add" size={28} color="#FFF" />
-      </TouchableOpacity>
+        {/* List */}
+        <FlatList
+          data={pengumumanList}
+          keyExtractor={(item) => item.id}
+          renderItem={renderCard}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <Ionicons name="megaphone-outline" size={48} color="#CBD5E1" />
+              <Text style={styles.emptyText}>Belum ada pengumuman</Text>
+            </View>
+          }
+        />
 
-      {/* Modal */}
-      <Modal visible={modalVisible} animationType="slide" transparent>
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView
-            contentContainerStyle={styles.modalScrollContent}
-            keyboardShouldPersistTaps="handled"
+        {/* FAB */}
+        <TouchableOpacity style={styles.fab} onPress={openCreateModal} activeOpacity={0.8}>
+          <Ionicons name="add" size={26} color="#FFF" />
+        </TouchableOpacity>
+
+        {/* Modal Buat/Edit */}
+        <Modal visible={modalVisible} animationType="slide" transparent>
+          <KeyboardAvoidingView
+            style={styles.modalOverlay}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Buat Pengumuman Baru</Text>
-                <TouchableOpacity onPress={() => setModalVisible(false)}>
-                  <Ionicons name="close" size={24} color={colors.text} />
+            <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }} keyboardShouldPersistTaps="handled">
+              <View style={styles.modalContent}>
+                <View style={styles.modalHandle} />
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>{editId ? 'Edit Pengumuman' : 'Buat Pengumuman'}</Text>
+                  <TouchableOpacity onPress={() => setModalVisible(false)}>
+                    <Ionicons name="close" size={24} color="#64748B" />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Judul */}
+                <Text style={styles.fieldLabel}>Judul Pengumuman</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Masukkan judul pengumuman"
+                  placeholderTextColor="#94A3B8"
+                  value={formJudul}
+                  onChangeText={setFormJudul}
+                />
+
+                {/* Isi */}
+                <Text style={styles.fieldLabel}>Isi Pengumuman</Text>
+                <TextInput
+                  style={[styles.input, styles.textArea]}
+                  placeholder="Tulis detail informasi..."
+                  placeholderTextColor="#94A3B8"
+                  value={formIsi}
+                  onChangeText={setFormIsi}
+                  multiline
+                  numberOfLines={5}
+                  textAlignVertical="top"
+                />
+
+                {/* Target Kelas */}
+                <Text style={styles.fieldLabel}>Kirim Ke</Text>
+                <TouchableOpacity
+                  style={styles.dropdownBtn}
+                  onPress={() => setTargetDropdownOpen((p) => !p)}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="people-outline" size={18} color="#475569" />
+                  <Text style={styles.dropdownBtnText}>{selectedTargetLabel}</Text>
+                  <Ionicons name={targetDropdownOpen ? 'chevron-up' : 'chevron-down'} size={18} color="#64748B" />
+                </TouchableOpacity>
+
+                {targetDropdownOpen && (
+                  <View style={styles.dropdownList}>
+                    {/* Semua Mahasiswa */}
+                    <TouchableOpacity
+                      style={[styles.dropdownItem, formTarget === 'semua' && styles.dropdownItemOn]}
+                      onPress={() => { setFormTarget('semua'); setTargetDropdownOpen(false); }}
+                    >
+                      <Ionicons name="people" size={16} color={formTarget === 'semua' ? PRIMARY : '#64748B'} />
+                      <Text style={[styles.dropdownItemText, formTarget === 'semua' && styles.dropdownItemTextOn]}>
+                        Semua Mahasiswa
+                      </Text>
+                      {formTarget === 'semua' && <Ionicons name="checkmark" size={16} color={PRIMARY} />}
+                    </TouchableOpacity>
+
+                    {/* Per Kelas */}
+                    {kelasList.map((k) => (
+                      <TouchableOpacity
+                        key={k.id}
+                        style={[styles.dropdownItem, formTarget === k.id && styles.dropdownItemOn]}
+                        onPress={() => { setFormTarget(k.id); setTargetDropdownOpen(false); }}
+                      >
+                        <Ionicons name="school-outline" size={16} color={formTarget === k.id ? PRIMARY : '#64748B'} />
+                        <Text style={[styles.dropdownItemText, formTarget === k.id && styles.dropdownItemTextOn]}>
+                          Kelas {k.nama}
+                        </Text>
+                        {formTarget === k.id && <Ionicons name="checkmark" size={16} color={PRIMARY} />}
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+
+                {/* Info */}
+                <View style={styles.infoBox}>
+                  <Ionicons name="information-circle-outline" size={16} color={PRIMARY} />
+                  <Text style={styles.infoText}>
+                    {formTarget === 'semua'
+                      ? 'Pengumuman akan dikirim ke semua mahasiswa (4A, 4B, 4C, dll)'
+                      : `Pengumuman hanya dikirim ke Kelas ${kelasList.find((k) => k.id === formTarget)?.nama}`
+                    }
+                  </Text>
+                </View>
+
+                {/* Tombol */}
+                <TouchableOpacity style={styles.kirimBtn} onPress={handleKirim} activeOpacity={0.8}>
+                  <Ionicons name="send-outline" size={16} color="#FFF" />
+                  <Text style={styles.kirimBtnText}>
+                    {editId ? 'Simpan Perubahan' : 'Kirim Pengumuman'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.batalBtn} onPress={() => setModalVisible(false)}>
+                  <Text style={styles.batalBtnText}>Batal</Text>
                 </TouchableOpacity>
               </View>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </Modal>
 
-              <Text style={styles.inputLabel}>Judul Pengumuman</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Masukkan judul pengumuman"
-                placeholderTextColor="#9CA3AF"
-                value={formJudul}
-                onChangeText={setFormJudul}
-              />
-
-              <Text style={styles.inputLabel}>Isi Pengumuman</Text>
-              <TextInput
-                style={[styles.input, styles.textArea]}
-                placeholder="Tulis isi pengumuman..."
-                placeholderTextColor="#9CA3AF"
-                value={formIsi}
-                onChangeText={setFormIsi}
-                multiline
-                numberOfLines={5}
-                textAlignVertical="top"
-              />
-
-              <Text style={styles.inputLabel}>Target Penerima</Text>
-              <View style={styles.pillsContainer}>
-                {targetOptions.map((option) => {
-                  const isSelected = formTarget === option;
-                  return (
-                    <TouchableOpacity
-                      key={option}
-                      style={[
-                        styles.pill,
-                        isSelected && styles.pillSelected,
-                      ]}
-                      onPress={() => setFormTarget(option)}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons
-                        name={getTargetIcon(option) as any}
-                        size={16}
-                        color={isSelected ? '#FFF' : colors.textSecondary}
-                      />
-                      <Text
-                        style={[
-                          styles.pillText,
-                          isSelected && styles.pillTextSelected,
-                        ]}
-                      >
-                        {option}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <TouchableOpacity style={styles.sendBtn} onPress={handleKirim} activeOpacity={0.8}>
-                <Ionicons name="send" size={18} color="#FFF" />
-                <Text style={styles.sendBtnText}>Kirim Pengumuman</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.cancelFullBtn}
-                onPress={() => setModalVisible(false)}
-              >
-                <Text style={styles.cancelFullBtnText}>Batal</Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </Modal>
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FAFAFA',
-  },
-  header: {
-    backgroundColor: colors.primaryDark,
-    paddingTop: Platform.OS === 'ios' ? 60 : 50,
-    paddingBottom: 30,
-    paddingHorizontal: 25,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#A7F3D0',
-    marginTop: 4,
-  },
-  headerIconBox: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  listContent: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 100,
-  },
+  listContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 100 },
+
+  // Kartu pengumuman — stripe kiri sesuai referensi NotifikasiScreen
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 18,
-    marginBottom: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    flexDirection: 'row', backgroundColor: '#FFF', 
+    marginBottom: 12, overflow: 'hidden',
+    borderWidth: 1, borderColor: '#E2E8F0',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04, shadowRadius: 4, elevation: 1,
   },
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 10,
-  },
-  cardIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: '#FFEDD5',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  cardTopInfo: {
-    flex: 1,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-    marginBottom: 3,
-  },
-  cardDate: {
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  deleteBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: '#FEF2F2',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 8,
-  },
-  cardIsi: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    lineHeight: 20,
-    marginBottom: 12,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-  },
+  cardStripe: { width: 4, backgroundColor: PRIMARY },
+  cardBody: { flex: 1, padding: 14 },
+  cardJudul: { fontSize: 15, fontWeight: '700', color: '#0F172A', marginBottom: 3 },
+  cardTanggal: { fontSize: 11, color: '#94A3B8', marginBottom: 8 },
+  cardIsi: { fontSize: 13, color: '#475569', lineHeight: 20, marginBottom: 10 },
+  cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   targetBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    gap: 5,
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: '#ECFDF5', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8,
   },
-  targetBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    marginTop: 60,
-  },
-  emptyText: {
-    fontSize: 15,
-    color: colors.textSecondary,
-    marginTop: 12,
-  },
+  targetBadgeText: { fontSize: 11, fontWeight: '700', color: PRIMARY },
+  cardActions: { flexDirection: 'row', gap: 8 },
+  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F1F5F9', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
+  editBtnText: { fontSize: 12, fontWeight: '600', color: '#334155' },
+  delBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FEF2F2', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
+  delBtnText: { fontSize: 12, fontWeight: '600', color: '#EF4444' },
+
+  emptyBox: { alignItems: 'center', paddingVertical: 60 },
+  emptyText: { fontSize: 14, color: '#94A3B8', marginTop: 12 },
+
   fab: {
-    position: 'absolute',
-    bottom: 30,
-    right: 25,
-    width: 58,
-    height: 58,
-    borderRadius: 20,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 8,
+    position: 'absolute', right: 20, bottom: 24,
+    width: 54, height: 54, borderRadius: 27,
+    backgroundColor: PRIMARY, justifyContent: 'center', alignItems: 'center',
+    shadowColor: PRIMARY, shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3, shadowRadius: 8, elevation: 6,
   },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalScrollContent: {
-    flexGrow: 1,
-    justifyContent: 'flex-end',
-  },
+
+  // Modal
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: 24,
-    paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+    backgroundColor: '#FFF', borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    padding: 24, paddingTop: 16, paddingBottom: Platform.OS === 'ios' ? 44 : 24,
   },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: colors.text,
-  },
-  inputLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.textSecondary,
-    marginBottom: 6,
-    marginTop: 12,
-  },
+  modalHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: '#E2E8F0', alignSelf: 'center', marginBottom: 16 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  modalTitle: { fontSize: 17, fontWeight: '700', color: '#0F172A' },
+  fieldLabel: { fontSize: 12, fontWeight: '700', color: '#64748B', marginBottom: 8, marginTop: 12 },
   input: {
-    backgroundColor: '#F9FAFB',
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: colors.text,
+    backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0',
+    borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#0F172A',
   },
-  textArea: {
-    minHeight: 120,
-    paddingTop: 14,
+  textArea: { minHeight: 100, paddingTop: 12 },
+
+  // Dropdown target
+  dropdownBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0',
+    borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12,
   },
-  pillsContainer: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
+  dropdownBtnText: { flex: 1, fontSize: 14, color: '#0F172A', fontWeight: '500' },
+  dropdownList: {
+    backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E2E8F0',
+    borderRadius: 10, marginTop: 6, overflow: 'hidden',
   },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: '#F9FAFB',
+  dropdownItem: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingHorizontal: 14, paddingVertical: 12,
+    borderBottomWidth: 1, borderBottomColor: '#F1F5F9',
   },
-  pillSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+  dropdownItemOn: { backgroundColor: '#F0FDF4' },
+  dropdownItemText: { flex: 1, fontSize: 14, color: '#475569' },
+  dropdownItemTextOn: { color: PRIMARY, fontWeight: '600' },
+
+  infoBox: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
+    backgroundColor: '#ECFDF5', borderRadius: 10, padding: 12,
+    marginTop: 14, borderWidth: 1, borderColor: '#A7F3D0',
   },
-  pillText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.textSecondary,
+  infoText: { flex: 1, fontSize: 12, color: '#065F46', lineHeight: 18 },
+
+  kirimBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    backgroundColor: PRIMARY, borderRadius: 12, paddingVertical: 14, marginTop: 20,
   },
-  pillTextSelected: {
-    color: '#FFFFFF',
-  },
-  sendBtn: {
-    flexDirection: 'row',
-    backgroundColor: colors.primary,
-    paddingVertical: 16,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 28,
-  },
-  sendBtnText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  cancelFullBtn: {
-    paddingVertical: 14,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  cancelFullBtnText: {
-    color: colors.textSecondary,
-    fontSize: 15,
-    fontWeight: '600',
-  },
+  kirimBtnText: { color: '#FFF', fontSize: 15, fontWeight: '700' },
+  batalBtn: { paddingVertical: 12, alignItems: 'center' },
+  batalBtnText: { color: '#64748B', fontSize: 14, fontWeight: '600' },
 });
 
 export default PengumumanScreen;

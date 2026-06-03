@@ -1,0 +1,75 @@
+{
+  "expo": {
+    "name": "LMS TI UNUGIRI",
+    "slug": "lms-app",
+    "updates": {
+      "enabled": false
+    },
+    "scheme": "lmsapp",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icone/iconeApkReall.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/icone/iconLogin.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#C8E6C9"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icone/iconeApkReall.png",
+        "backgroundColor": "#C8E6C9"
+      },
+      "package": "com.zeonfixz.lmstiunugiri",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/icone/iconeApkReall.png"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera"
+        }
+      ],
+      "expo-local-authentication",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "The app accesses your photos"
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow $(PRODUCT_NAME) to access your photos",
+          "savePhotosPermission": "Allow $(PRODUCT_NAME) to save photos"
+        }
+      ],
+      "expo-document-picker",
+      "@react-native-community/datetimepicker",
+      "expo-asset"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "0592752d-c436-4a3d-97d9-6fd87e356f09"
+      }
+    },
+    "owner": "zeonfixz"
+  }
+}

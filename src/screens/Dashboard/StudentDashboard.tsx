@@ -1,311 +1,479 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Dimensions, Platform } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  View, Text, StyleSheet, TouchableOpacity, ScrollView,
+  ActivityIndicator, Image, FlatList, Platform,
+} from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSupabase } from '../../context/SupabaseContext';
-import { mockMahasiswa, mockKelas } from '../../data/mockData';
+import { fetchKelas, fetchTugas, fetchMatkul, fetchBannerAktif, fetchPengumpulanByMahasiswa } from '../../services/lmsApi';
+import { fetchUnreadPengumumanCount } from '../../services/pengumumanApi';
+import { fetchUnviewedTugasCount } from '../../services/tugasApi';
+import { useRealtimeRefresh } from '../../hooks/useRealtimeRefresh';
+import { MAX_WIDTH, CONTENT_WIDTH, isWideScreen, outerContainerStyle, innerContainerStyle } from '../../utils/responsive';
+import { formatTenggatWaktu, parseTenggatWaktu } from '../../utils/tenggatWaktu';
+import type { Kelas, Tugas, Matkul } from '../../types';
+import type { Banner } from '../../services/bannerApi';
 
-const { width } = Dimensions.get('window');
+const BANNER_WIDTH = CONTENT_WIDTH - 40;
+
+const ICONS = {
+  absensi: require('../../../assets/icone/AbsensiIconeHome.png'),
+  tugas:   require('../../../assets/icone/TugasIconeHome.png'),
+  modul:   require('../../../assets/icone/ModulIconeHome.png'),
+  jadwal:  require('../../../assets/icone/JadwalIconeHome.png'),
+};
+
+const LOCAL_BANNER = require('../../../assets/images/BanerCrudHome.png');
 
 const StudentDashboard = ({ navigation }: any) => {
-  const { user, logout } = useSupabase();
+  const { user } = useSupabase();
+  const [kelas, setKelas] = useState<Kelas | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [unviewedTugasCount, setUnviewedTugasCount] = useState(0);
+  const [tugasList, setTugasList] = useState<Tugas[]>([]);
+  const [matkulList, setMatkulList] = useState<Matkul[]>([]);
+  const [bannerList, setBannerList] = useState<Banner[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // Temukan data mahasiswa yang login berdasarkan nim_nip (atau default ke m1)
-  const studentInfo = mockMahasiswa.find(m => m.nim_nip === user?.nim_nip) || mockMahasiswa[0];
-  const classInfo = studentInfo ? mockKelas.find(k => k.id === studentInfo.kelas_id) : null;
+  // Banner auto-slide
+  const [activeBanner, setActiveBanner] = useState(0);
+  const bannerRef = useRef<FlatList>(null);
+  const slideTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const handleMenuPress = (id: number) => {
-    switch (id) {
-      case 1:
-        navigation.navigate('Jadwal');
-        break;
-      case 2:
-        navigation.navigate('AbsensiStudent', { initialTab: 'absen' });
-        break;
-      case 3:
-        navigation.navigate('Tugas');
-        break;
-      case 4:
-        navigation.navigate('ModulMahasiswa');
-        break;
-      case 5:
-        navigation.navigate('AbsensiStudent', { initialTab: 'izin' });
-        break;
-      case 6:
-        navigation.navigate('Profile');
-        break;
-      default:
-        break;
+  // ── Load Data ──────────────────────────────────────────────────────────────
+  const loadData = useCallback(async () => {
+    try {
+      const [kelasList, matkul, banners] = await Promise.all([
+        fetchKelas(),
+        fetchMatkul(),
+        fetchBannerAktif(),
+      ]);
+
+      if (user?.kelas_id) {
+        setKelas(kelasList.find((k) => k.id === user.kelas_id) ?? null);
+        const tugas = await fetchTugas({ kelas_id: user.kelas_id });
+
+        // Ambil tugas yang belum dikumpulkan untuk ditampilkan di home
+        let dikumpulkanIds: string[] = [];
+        if (user?.id) {
+          dikumpulkanIds = await fetchPengumpulanByMahasiswa(user.id);
+        }
+        const belumKumpul = tugas
+          .filter((t) => !dikumpulkanIds.includes(t.id) && parseTenggatWaktu(t.tenggat_waktu).getTime() > new Date().getTime())
+          .sort((a, b) => parseTenggatWaktu(a.tenggat_waktu).getTime() - parseTenggatWaktu(b.tenggat_waktu).getTime());
+        setTugasList(belumKumpul.slice(0, 3));
+      }
+      setMatkulList(matkul);
+      // Jika tidak ada banner dari DB, pakai banner lokal sebagai fallback
+      setBannerList(banners.length > 0 ? banners : [{ id: 'local', judul: null, gambar_url: 'local://BanerCrudHome', urutan: 0, aktif: true, created_at: '' }]);
+
+      if (user?.id) {
+        const [notifCount, tugasCount] = await Promise.all([
+          fetchUnreadPengumumanCount(user.id, user.kelas_id),
+          user.kelas_id ? fetchUnviewedTugasCount(user.id, user.kelas_id) : Promise.resolve(0),
+        ]);
+        setUnreadCount(notifCount);
+        setUnviewedTugasCount(tugasCount);
+      }
+    } catch (error) {
+      console.error('Error loading data:', error);
+    } finally {
+      setLoading(false);
     }
+  }, [user?.kelas_id, user?.id]);
+
+  useFocusEffect(useCallback(() => {
+    setLoading(true);
+    loadData();
+  }, [loadData]));
+
+  // Refresh badge saat kembali ke screen
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('focus', () => {
+      if (user?.id) {
+        fetchUnreadPengumumanCount(user.id, user.kelas_id ?? undefined).then(setUnreadCount).catch(() => setUnreadCount(0));
+        if (user.kelas_id) {
+          fetchUnviewedTugasCount(user.id, user.kelas_id).then(setUnviewedTugasCount).catch(() => setUnviewedTugasCount(0));
+        }
+      }
+    });
+    return unsubscribe;
+  }, [navigation, user?.id, user?.kelas_id]);
+
+  useRealtimeRefresh(['pengumuman', 'kelas', 'profiles', 'tugas', 'banner'], loadData);
+
+  // ── Auto-slide banner ──────────────────────────────────────────────────────
+  useEffect(() => {
+    if (bannerList.length <= 1) {
+      if (slideTimer.current) clearInterval(slideTimer.current);
+      return;
+    }
+    slideTimer.current = setInterval(() => {
+      setActiveBanner((prev) => {
+        const next = (prev + 1) % bannerList.length;
+        bannerRef.current?.scrollToIndex({ index: next, animated: true });
+        return next;
+      });
+    }, 3000);
+    return () => { if (slideTimer.current) clearInterval(slideTimer.current); };
+  }, [bannerList.length]);
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  const getMatkulName = (id: string) => matkulList.find((m) => m.id === id)?.nama ?? '-';
+
+  const isNearDeadline = (tanggal: string) => {
+    const diff = parseTenggatWaktu(tanggal).getTime() - new Date().getTime();
+    return diff / (1000 * 60 * 60 * 24) <= 7 && diff > 0;
+  };
+  const isOverdue = (tanggal: string) => parseTenggatWaktu(tanggal).getTime() < new Date().getTime();
+
+  const getBannerSource = (url: string) => {
+    if (!url || url.startsWith('local://')) return LOCAL_BANNER;
+    return { uri: url };
   };
 
-  const menuItems = [
-    { id: 1, title: 'Jadwal', icon: 'calendar-outline', type: 'ion', bgColor: '#F4F0FF', iconColor: '#7C3AED' },
-    { id: 2, title: 'Absensi', icon: 'fingerprint', type: 'material', bgColor: '#E6F8F3', iconColor: '#10B981' },
-    { id: 3, title: 'Tugas', icon: 'book-open-outline', type: 'material', bgColor: '#ECFDF5', iconColor: '#059669' },
-    { id: 4, title: 'Modul', icon: 'book-open-page-variant-outline', type: 'material', bgColor: '#FFFBEB', iconColor: '#D97706' },
-    { id: 5, title: 'Izin', icon: 'mail-outline', type: 'ion', bgColor: '#FDF2F8', iconColor: '#DB2777' },
-    { id: 6, title: 'Profil', icon: 'person-outline', type: 'ion', bgColor: '#F4F0FF', iconColor: '#7C3AED' },
-  ];
+  if (loading) {
+    return (
+      <View style={styles.outerContainer}>
+        <View style={[styles.container, styles.centered]}>
+          <ActivityIndicator size="large" color="#10B981" />
+        </View>
+      </View>
+    );
+  }
 
   return (
-    <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        
-        {/* Header Curve */}
-        <View style={styles.headerBackground}>
-          <View style={styles.headerTop}>
-            <View style={styles.headerProfile}>
-              <View style={styles.avatarContainer}>
-                <Ionicons name="person" size={26} color="#FFF" />
-              </View>
-              <View>
-                <Text style={styles.greetingText}>Selamat Datang,</Text>
-                <Text style={styles.nameText}>{studentInfo ? studentInfo.name : 'Mahasiswa'}</Text>
-              </View>
+    // Wrapper luar: background abu di web/tablet, center konten
+    <View style={styles.outerContainer}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+
+      {/* ── Header ──────────────────────────────────────────────────────── */}
+      <View style={styles.header}>
+        {/* Avatar */}
+        <View style={styles.avatarCircle}>
+          {user?.avatar_url ? (
+            <Image source={{ uri: user.avatar_url }} style={styles.avatarImg} />
+          ) : (
+            <Ionicons name="person" size={28} color="#10B981" />
+          )}
+        </View>
+
+        {/* Nama & Info */}
+        <View style={styles.headerInfo}>
+          <Text style={styles.halo}>Halo</Text>
+          <Text style={styles.namaUser} numberOfLines={1}>{user?.name?.toUpperCase() ?? '-'}</Text>
+          <Text style={styles.nimKelas}>
+            {user?.nim_nip ?? ''}{kelas ? ` - Kelas ${kelas.nama}` : ''}
+          </Text>
+        </View>
+
+        {/* Notifikasi */}
+        <TouchableOpacity
+          style={styles.notifBtn}
+          onPress={() => navigation.navigate('NotifikasiMahasiswa')}
+        >
+          <Ionicons name="notifications-outline" size={26} color="#1E293B" />
+          {unreadCount > 0 && (
+            <View style={styles.notifBadge}>
+              <Text style={styles.notifBadgeText}>{unreadCount}</Text>
             </View>
-            <TouchableOpacity style={styles.notifBtn} activeOpacity={0.7}>
-              <Ionicons name="notifications-outline" size={28} color="#FFF" />
-              <View style={styles.notifBadge} />
-            </TouchableOpacity>
-          </View>
-        </View>
+          )}
+        </TouchableOpacity>
+      </View>
 
-        {/* Info Cards (Overlapping) */}
-        <View style={styles.infoCardsContainer}>
-          <View style={styles.infoCard}>
-            <Text style={styles.infoLabel}>Kelas</Text>
-            <Text style={styles.infoValue}>{classInfo ? classInfo.nama : '4A'}</Text>
-          </View>
-          <View style={styles.infoCard}>
-            <Text style={styles.infoLabel}>Semester</Text>
-            <Text style={styles.infoValue}>{classInfo ? classInfo.semester : '4'}</Text>
-          </View>
-        </View>
-
-        {/* Menu Utama */}
-        <View style={styles.menuSection}>
-          <Text style={styles.menuTitle}>Menu Utama</Text>
-          <View style={styles.gridContainer}>
-            {menuItems.map((item) => (
-              <TouchableOpacity 
-                key={item.id} 
-                style={styles.gridItem} 
-                activeOpacity={0.7}
-                onPress={() => handleMenuPress(item.id)}
-              >
-                <View style={[styles.iconBox, { backgroundColor: item.bgColor }]}>
-                  {item.type === 'ion' ? (
-                    <Ionicons name={item.icon as any} size={28} color={item.iconColor} />
-                  ) : (
-                    <MaterialCommunityIcons name={item.icon as any} size={28} color={item.iconColor} />
-                  )}
-                </View>
-                <Text style={styles.menuItemText}>{item.title}</Text>
-              </TouchableOpacity>
+      {/* ── Banner Slider ────────────────────────────────────────────────── */}
+      <View style={styles.bannerContainer}>
+        <FlatList
+          ref={bannerRef}
+          data={bannerList}
+          keyExtractor={(item) => item.id}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          scrollEnabled={bannerList.length > 1}
+          onMomentumScrollEnd={(e) => {
+            const idx = Math.round(e.nativeEvent.contentOffset.x / BANNER_WIDTH);
+            setActiveBanner(idx);
+          }}
+          renderItem={({ item }) => (
+            <View style={styles.bannerSlide}>
+              <Image
+                source={getBannerSource(item.gambar_url)}
+                style={styles.bannerImage}
+                resizeMode="cover"
+              />
+            </View>
+          )}
+          getItemLayout={(_, index) => ({
+            length: BANNER_WIDTH,
+            offset: BANNER_WIDTH * index,
+            index,
+          })}
+        />
+        {/* Dot indicator — hanya tampil jika lebih dari 1 banner */}
+        {bannerList.length > 1 && (
+          <View style={styles.dotRow}>
+            {bannerList.map((_, i) => (
+              <View
+                key={i}
+                style={[styles.dot, i === activeBanner && styles.dotActive]}
+              />
             ))}
           </View>
-        </View>
+        )}
+      </View>
 
-        {/* Recent History Section */}
-        <View style={{ paddingHorizontal: 25, marginTop: 15 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
-            <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E293B' }}>Kehadiran Terkini</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('HistoriStudent')}>
-              <Text style={{ color: colors.primary, fontWeight: 'bold', fontSize: 14 }}>Lihat Semua</Text>
-            </TouchableOpacity>
+      {/* ── Menu Ikon ────────────────────────────────────────────────────── */}
+      <View style={styles.menuRow}>
+        {/* Absensi/Izin */}
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('AbsensiMahasiswa')}
+          activeOpacity={0.8}
+        >
+          <View style={styles.menuIconBox}>
+            <Image source={ICONS.absensi} style={styles.menuIcon} resizeMode="contain" />
           </View>
-          <View style={{
-            flexDirection: 'row',
-            backgroundColor: '#FFFFFF',
-            borderRadius: 20,
-            padding: 15,
-            alignItems: 'center',
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.04,
-            shadowRadius: 8,
-            elevation: 2,
-          }}>
-            <View style={{
-              width: 45,
-              height: 45,
-              borderRadius: 15,
-              backgroundColor: '#ECFDF5',
-              justifyContent: 'center',
-              alignItems: 'center',
-              marginRight: 15,
-            }}>
-              <Ionicons name="checkmark-circle" size={24} color="#059669" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1E293B', marginBottom: 4 }}>Pemrograman Web Lanjut</Text>
-              <Text style={{ fontSize: 12, color: '#64748B' }}>Selasa, 19 Mei 2026 • 08:02 WIB</Text>
-            </View>
-            <View style={{ backgroundColor: '#ECFDF5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
-              <Text style={{ color: '#059669', fontSize: 12, fontWeight: 'bold' }}>Hadir</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Logout Button */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={logout} activeOpacity={0.7}>
-          <Ionicons name="log-out-outline" size={20} color="#EF4444" style={styles.logoutIcon} />
-          <Text style={styles.logoutText}>Keluar dari Akun</Text>
+          <Text style={styles.menuLabel}>Absensi/Izin</Text>
         </TouchableOpacity>
 
-      </ScrollView>
+        {/* Tugas */}
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('TugasMahasiswa')}
+          activeOpacity={0.8}
+        >
+          <View style={styles.menuIconBox}>
+            <Image source={ICONS.tugas} style={styles.menuIcon} resizeMode="contain" />
+            {unviewedTugasCount > 0 && (
+              <View style={styles.menuBadge}>
+                <Text style={styles.menuBadgeText}>{unviewedTugasCount}</Text>
+              </View>
+            )}
+          </View>
+          <Text style={styles.menuLabel}>Tugas</Text>
+        </TouchableOpacity>
+
+        {/* Modul */}
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('ModulMahasiswa')}
+          activeOpacity={0.8}
+        >
+          <View style={styles.menuIconBox}>
+            <Image source={ICONS.modul} style={styles.menuIcon} resizeMode="contain" />
+          </View>
+          <Text style={styles.menuLabel}>Modul</Text>
+        </TouchableOpacity>
+
+        {/* Jadwal */}
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => navigation.navigate('JadwalMahasiswa')}
+          activeOpacity={0.8}
+        >
+          <View style={styles.menuIconBox}>
+            <Image source={ICONS.jadwal} style={styles.menuIcon} resizeMode="contain" />
+          </View>
+          <Text style={styles.menuLabel}>Jadwal</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* ── Tugas Terbaru ────────────────────────────────────────────────── */}
+      <View style={styles.sectionRow}>
+        <Text style={styles.sectionTitle}>Tugas Terbaru</Text>
+        <TouchableOpacity onPress={() => navigation.navigate('TugasMahasiswa')}>
+          <Text style={styles.lihatSemua}>Lihat Semua -{'>'}</Text>
+        </TouchableOpacity>
+      </View>
+
+      {tugasList.length === 0 ? (
+        <View style={styles.emptyTugas}>
+          <Ionicons name="checkmark-circle-outline" size={28} color="#CBD5E1" />
+          <Text style={styles.emptyTugasText}>Tidak ada tugas aktif</Text>
+        </View>
+      ) : (
+        tugasList.map((t) => {
+          const overdue = isOverdue(t.tenggat_waktu);
+          const urgent = !overdue && isNearDeadline(t.tenggat_waktu);
+          const statusLabel = overdue ? 'Terlambat' : urgent ? 'Segera Dikerjakan' : 'Segera Dikerjakan';
+          const statusColor = overdue ? '#EF4444' : '#10B981';
+          const statusBg = overdue ? '#FEE2E2' : '#ECFDF5';
+
+          return (
+            <TouchableOpacity
+              key={t.id}
+              style={styles.tugasCard}
+              onPress={() => navigation.navigate('TugasMahasiswa')}
+              activeOpacity={0.8}
+            >
+              {/* Stripe hijau kiri */}
+              <View style={[styles.tugasStripe, { backgroundColor: statusColor }]} />
+              <View style={styles.tugasBody}>
+                <Text style={styles.tugasJudul} numberOfLines={1}>{t.judul}</Text>
+                <Text style={styles.tugasMatkul}>{getMatkulName(t.matkul_id)}</Text>
+                {t.deskripsi?.trim() ? (
+                  <Text style={styles.tugasDeskripsi} numberOfLines={1}>{t.deskripsi.trim()}</Text>
+                ) : null}
+                <Text style={[styles.tugasDeadline, { color: statusColor }]}>
+                  Deadline : {formatTenggatWaktu(t.tenggat_waktu, false)}
+                </Text>
+              </View>
+              <View style={[styles.tugasStatusBadge, { backgroundColor: statusBg }]}>
+                <Text style={[styles.tugasStatusText, { color: statusColor }]}>{statusLabel}</Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })
+      )}
+
+    </ScrollView>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    backgroundColor: '#FAFAFA' // Sangat terang mendekati putih
-  },
-  scrollContent: {
-    paddingBottom: 100, // Ruang untuk bottom tab
-  },
-  headerBackground: {
-    backgroundColor: colors.primary,
-    height: 220,
-    borderBottomLeftRadius: 40,
-    borderBottomRightRadius: 40,
-    paddingHorizontal: 25,
-    paddingTop: Platform.OS === 'ios' ? 60 : 50,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  headerProfile: {
+  outerContainer: outerContainerStyle as any,
+  container: {
+    ...innerContainerStyle,
+    backgroundColor: '#F5F5F5',
+  } as any,
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  content: { paddingBottom: 100 },
+
+  // ── Header ──────────────────────────────────────────────────────────────
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'ios' ? 50 : 50,
+    paddingBottom: 16,
+    backgroundColor: '#FFF',
   },
-  greetingText: {
-    color: '#E2E8F0',
-    fontSize: 15,
-    marginBottom: 2,
+  avatarCircle: {
+    width: 52, height: 52, borderRadius: 26,
+    backgroundColor: '#ECFDF5',
+    justifyContent: 'center', alignItems: 'center',
+    borderWidth: 2, borderColor: '#A7F3D0',
+    marginRight: 12, overflow: 'hidden',
   },
-  nameText: {
-    color: '#FFFFFF',
-    fontSize: 22,
-    fontWeight: 'bold',
+  avatarImg: { width: 52, height: 52, borderRadius: 26 },
+  headerInfo: { flex: 1 },
+  halo: { fontSize: 13, color: '#64748B' },
+  namaUser: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginTop: 1 },
+  nimKelas: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  notifBtn: { padding: 6, position: 'relative' },
+  notifBadge: {
+    position: 'absolute', top: 4, right: 4,
+    backgroundColor: '#EF4444', borderRadius: 99,
+    minWidth: 16, height: 16,
+    justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3,
   },
-  avatarContainer: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.4)',
-    backgroundColor: 'rgba(255,255,255,0.2)',
+  notifBadgeText: { fontSize: 9, fontWeight: '800', color: '#FFF' },
+
+  // ── Banner ───────────────────────────────────────────────────────────────
+  bannerContainer: {
+    marginHorizontal: 20,
+    marginTop: 16,
+    marginBottom: 4,
+    overflow: 'hidden',
+  },
+  bannerSlide: {
+    width: BANNER_WIDTH,
+    height: BANNER_WIDTH * 0.42,
+    // borderRadius: 16,
+    overflow: 'hidden',
+  },
+  bannerImage: {
+    width: '100%',
+    height: '100%',
+  },
+  dotRow: {
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 15,
+    marginTop: 8,
+    gap: 5,
   },
-  notifBtn: {
-    padding: 8,
+  dot: {
+    width: 6, height: 6, borderRadius: 3,
+    backgroundColor: '#CBD5E1',
+  },
+  dotActive: {
+    width: 18, height: 6, borderRadius: 3,
+    backgroundColor: '#10B981',
+  },
+
+  // ── Menu Ikon ────────────────────────────────────────────────────────────
+  menuRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingHorizontal: 10,
+    paddingVertical: 20,
+    backgroundColor: '#FFF',
+    marginTop: 12,
+    marginHorizontal: 0,
+  },
+  menuItem: { alignItems: 'center', flex: 1 },
+  menuIconBox: {
+    width: 64, height: 64,
+    borderRadius: 32,
+    backgroundColor: '#F1F5F9',
+    justifyContent: 'center', alignItems: 'center',
+    marginBottom: 8,
     position: 'relative',
   },
-  notifBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 10,
-    height: 10,
-    backgroundColor: '#EF4444',
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
+  menuIcon: { width: 75, height: 75 },
+  menuBadge: {
+    position: 'absolute', top: 0, right: 0,
+    backgroundColor: '#EF4444', borderRadius: 99,
+    minWidth: 18, height: 18,
+    justifyContent: 'center', alignItems: 'center', paddingHorizontal: 4,
+    borderWidth: 2, borderColor: '#FFF',
   },
-  infoCardsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 25,
-    marginTop: -45, // Overlap ke header hijau
+  menuBadgeText: { fontSize: 9, fontWeight: '800', color: '#FFF' },
+  menuLabel: { fontSize: 12, fontWeight: '600', color: '#1E293B', textAlign: 'center' },
+
+  // ── Tugas Terbaru ────────────────────────────────────────────────────────
+  sectionRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: 20, marginTop: 8, marginBottom: 12,
   },
-  infoCard: {
-    backgroundColor: '#FFFFFF',
-    width: (width - 65) / 2, // 2 kolom dgn gap 15
-    padding: 20,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3,
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#0F172A' },
+  lihatSemua: { fontSize: 13, fontWeight: '600', color: '#10B981' },
+
+  emptyTugas: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: '#FFF', padding: 16,
+    marginHorizontal: 20, marginBottom: 10,
+    borderWidth: 1, borderColor: '#E2E8F0',
   },
-  infoLabel: {
-    color: '#64748B',
-    fontSize: 13,
-    marginBottom: 8,
+  emptyTugasText: { fontSize: 13, color: '#94A3B8' },
+
+  tugasCard: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: '#FFF',
+    marginHorizontal: 20, marginBottom: 10,
+    overflow: 'hidden',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04, shadowRadius: 4, elevation: 1,
   },
-  infoValue: {
-    color: '#0F172A',
-    fontSize: 22,
-    fontWeight: '900',
+  tugasStripe: { width: 5, alignSelf: 'stretch' },
+  tugasBody: { flex: 1, paddingVertical: 14, paddingHorizontal: 12 },
+  tugasJudul: { fontSize: 14, fontWeight: '700', color: '#0F172A', marginBottom: 3 },
+  tugasMatkul: { fontSize: 12, color: '#64748B', marginBottom: 2 },
+  tugasDeskripsi: { fontSize: 11, color: '#475569', marginBottom: 4 },
+  tugasDeadline: { fontSize: 11, fontWeight: '600' },
+  tugasStatusBadge: {
+    marginRight: 12, paddingHorizontal: 10, paddingVertical: 5,
+    borderRadius: 8,
   },
-  menuSection: {
-    paddingHorizontal: 25,
-    marginTop: 30,
-  },
-  menuTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1E293B',
-    marginBottom: 20,
-  },
-  gridContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  gridItem: {
-    width: (width - 70) / 3, // 3 kolom
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    paddingVertical: 18,
-    alignItems: 'center',
-    marginBottom: 15,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  iconBox: {
-    width: 55,
-    height: 55,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  menuItemText: {
-    fontSize: 13,
-    color: '#334155',
-    fontWeight: '600',
-  },
-  logoutBtn: {
-    flexDirection: 'row',
-    backgroundColor: '#FEF2F2',
-    marginHorizontal: 25,
-    marginTop: 25,
-    paddingVertical: 16,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  logoutIcon: {
-    marginRight: 8,
-  },
-  logoutText: {
-    color: '#EF4444',
-    fontSize: 16,
-    fontWeight: 'bold',
-  }
+  tugasStatusText: { fontSize: 10, fontWeight: '700' },
 });
 
 export default StudentDashboard;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, Platform, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Platform, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -9,6 +9,9 @@ import { colors } from '../theme/colors';
 
 // Import Screens
 import LoginScreen from '../screens/Auth/LoginScreen';
+import ForgotPasswordScreen from '../screens/Auth/ForgotPasswordScreen';
+import OtpVerifyScreen from '../screens/Auth/OtpVerifyScreen';
+import NewPasswordScreen from '../screens/Auth/NewPasswordScreen';
 import StudentDashboard from '../screens/Dashboard/StudentDashboard';
 import LecturerDashboard from '../screens/Dashboard/LecturerDashboard';
 import AdminDashboard from '../screens/Dashboard/AdminDashboard';
@@ -17,26 +20,32 @@ import ProfileScreen from '../screens/Dashboard/ProfileScreen';
 
 // Admin Screens
 import ManajemenUserScreen from '../screens/Admin/ManajemenUserScreen';
+import ManajemenDosenScreen from '../screens/Admin/ManajemenDosenScreen';
 import TambahDosenScreen from '../screens/Admin/TambahDosen';
 import TambahMahasiswaScreen from '../screens/Admin/TambahMahasiswa';
 import TambahMatkulScreen from '../screens/Admin/TambahMatkul';
 import TambahMenuScreen from '../screens/Admin/TambahMenuScreen';
-import PenempatanKelasScreen from '../screens/Admin/PenempatanKelasScreen';
-import PenugasanDosenScreen from '../screens/Admin/PenugasanDosenScreen';
+
 import ManajemenMahasiswaScreen from '../screens/Admin/ManajemenMahasiswaScreen';
 import ManajemenMatkulScreen from '../screens/Admin/ManajemenMatkulScreen';
 import PengumumanScreen from '../screens/Admin/PengumumanScreen';
+import ManajemenKelasScreen from '../screens/Admin/ManajemenKelasScreen';
+import ManajemenJadwalScreen from '../screens/Admin/ManajemenJadwalScreen';
+import ManajemenBannerScreen from '../screens/Admin/ManajemenBannerScreen';
 
 // Dosen Screens
 import BukaAbsenScreen from '../screens/Dosen/BukaAbsenScreen';
+import RekapAbsensiScreen from '../screens/Dosen/RekapAbsensiScreen';
 import PenilaianScreen from '../screens/Dosen/PenilaianScreen';
 import KelolaModulScreen from '../screens/Dosen/KelolaModulScreen';
+import KelolaTugasScreen from '../screens/Dosen/KelolaTugasScreen';
 
 // Mahasiswa Screens
 import JadwalScreen from '../screens/Mahasiswa/JadwalScreen';
 import TugasScreen from '../screens/Mahasiswa/TugasScreen';
 import MahasiswaModulScreen from '../screens/Mahasiswa/ModulScreen';
 import MahasiswaHistoriScreen from '../screens/Mahasiswa/HistoriScreen';
+import NotifikasiScreen from '../screens/Mahasiswa/NotifikasiScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -46,187 +55,205 @@ const StudentTabs = () => {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarShowLabel: false,
+        tabBarShowLabel: true,
+        tabBarLabelPosition: 'below-icon',
         tabBarStyle: styles.tabBar,
+        tabBarLabelStyle: styles.tabLabel,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: '#9CA3AF',
       }}
     >
-      <Tab.Screen 
-        name="Home" 
-        component={StudentDashboard} 
+      <Tab.Screen
+        name="Home"
+        component={StudentDashboard}
         options={{
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} size={26} color={focused ? colors.primary : '#9CA3AF'} />
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ focused }) => (
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={24} color={focused ? colors.primary : '#9CA3AF'} />
           ),
         }}
       />
-      <Tab.Screen 
-        name="Jadwal" 
-        component={JadwalScreen} 
+      <Tab.Screen
+        name="ModulMahasiswa"
+        component={MahasiswaModulScreen}
         options={{
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={26} color={focused ? colors.primary : '#9CA3AF'} />
+          tabBarLabel: 'Modul',
+          tabBarIcon: ({ focused }) => (
+            <Ionicons name={focused ? 'book' : 'book-outline'} size={24} color={focused ? colors.primary : '#9CA3AF'} />
           ),
         }}
       />
-      <Tab.Screen 
-        name="Tugas" 
-        component={TugasScreen} 
+      <Tab.Screen
+        name="AbsensiMahasiswa"
+        component={AbsensiScreen}
         options={{
+          tabBarLabel: 'Absensi',
           tabBarButton: (props) => (
             <TouchableOpacity {...props} activeOpacity={0.9}>
               <View style={styles.floatingButtonContainer}>
                 <View style={styles.floatingButton}>
-                  <Ionicons name="document-text" size={28} color="#FFF" />
+                  <MaterialCommunityIcons name="qrcode-scan" size={26} color="#FFF" />
                 </View>
+                <Text style={styles.floatingLabel}>Absensi</Text>
               </View>
             </TouchableOpacity>
           ),
         }}
       />
-      <Tab.Screen 
-        name="ModulMahasiswa" 
-        component={MahasiswaModulScreen} 
+      <Tab.Screen
+        name="HistoriMahasiswa"
+        component={MahasiswaHistoriScreen}
         options={{
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'book' : 'book-outline'} size={26} color={focused ? colors.primary : '#9CA3AF'} />
+          tabBarLabel: 'Histori',
+          tabBarIcon: ({ focused }) => (
+            <Ionicons name={focused ? 'time' : 'time-outline'} size={24} color={focused ? colors.primary : '#9CA3AF'} />
           ),
         }}
       />
-      <Tab.Screen 
-        name="Profile" 
-        component={ProfileScreen} 
+      <Tab.Screen
+        name="ProfileMahasiswa"
+        component={ProfileScreen}
         options={{
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'person' : 'person-outline'} size={26} color={focused ? colors.primary : '#9CA3AF'} />
+          tabBarLabel: 'Profile',
+          tabBarIcon: ({ focused }) => (
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={24} color={focused ? colors.primary : '#9CA3AF'} />
           ),
         }}
       />
     </Tab.Navigator>
   );
 };
+
+const dosenTabIcon = (focused: boolean, active: keyof typeof Ionicons.glyphMap, inactive: keyof typeof Ionicons.glyphMap) => (
+  <Ionicons
+    name={focused ? active : inactive}
+    size={24}
+    color={focused ? colors.primary : '#9CA3AF'}
+  />
+);
 
 const LecturerTabs = () => {
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarShowLabel: false,
-        tabBarStyle: styles.tabBar,
+        tabBarShowLabel: true,
+        tabBarLabelPosition: 'below-icon',
+        tabBarStyle: [styles.tabBar, Platform.OS === 'web' && styles.tabBarWeb],
+        tabBarLabelStyle: styles.tabLabel,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: '#9CA3AF',
       }}
     >
-      <Tab.Screen 
-        name="HomeDosen" 
-        component={LecturerDashboard} 
+      <Tab.Screen
+        name="HomeDosen"
+        component={LecturerDashboard}
         options={{
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} size={26} color={focused ? colors.primaryDark : '#9CA3AF'} />
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ focused }) => dosenTabIcon(focused, 'home', 'home-outline'),
+        }}
+      />
+      <Tab.Screen
+        name="ModulDosen"
+        component={KelolaModulScreen}
+        options={{
+          tabBarLabel: 'Modul',
+          tabBarIcon: ({ focused }) => dosenTabIcon(focused, 'book', 'book-outline'),
+        }}
+      />
+      <Tab.Screen
+        name="BukaAbsenDosen"
+        component={BukaAbsenScreen}
+        options={{
+          tabBarLabel: 'Absensi',
+          tabBarIcon: ({ focused }) => (
+            <MaterialCommunityIcons
+              name={focused ? 'qrcode-scan' : 'qrcode-scan'}
+              size={24}
+              color={focused ? colors.primary : '#9CA3AF'}
+            />
           ),
         }}
       />
-      <Tab.Screen 
-        name="ModulDosen" 
-        component={KelolaModulScreen} 
+      <Tab.Screen
+        name="TugasDosen"
+        component={KelolaTugasScreen}
         options={{
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'book' : 'book-outline'} size={26} color={focused ? colors.primaryDark : '#9CA3AF'} />
-          ),
+          tabBarLabel: 'Tugas',
+          tabBarIcon: ({ focused }) => dosenTabIcon(focused, 'document-text', 'document-text-outline'),
         }}
       />
-      <Tab.Screen 
-        name="BukaAbsenDosen" 
-        component={BukaAbsenScreen} 
+      <Tab.Screen
+        name="ProfileDosen"
+        component={ProfileScreen}
         options={{
-          tabBarButton: (props) => (
-            <TouchableOpacity {...props} activeOpacity={0.9}>
-              <View style={styles.floatingButtonContainer}>
-                <View style={[styles.floatingButton, { backgroundColor: colors.primaryDark, shadowColor: colors.primaryDark }]}>
-                  <MaterialCommunityIcons name="qrcode-scan" size={28} color="#FFF" />
-                </View>
-              </View>
-            </TouchableOpacity>
-          ),
-        }}
-      />
-      <Tab.Screen 
-        name="PenilaianDosen" 
-        component={PenilaianScreen} 
-        options={{
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'checkmark-circle' : 'checkmark-circle-outline'} size={28} color={focused ? colors.primaryDark : '#9CA3AF'} />
-          ),
-        }}
-      />
-      <Tab.Screen 
-        name="ProfileDosen" 
-        component={ProfileScreen} 
-        options={{
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'person' : 'person-outline'} size={26} color={focused ? colors.primaryDark : '#9CA3AF'} />
-          ),
+          tabBarLabel: 'Profile',
+          tabBarIcon: ({ focused }) => dosenTabIcon(focused, 'person', 'person-outline'),
         }}
       />
     </Tab.Navigator>
   );
 };
 
+const adminTabIcon = (focused: boolean, active: keyof typeof Ionicons.glyphMap, inactive: keyof typeof Ionicons.glyphMap) => (
+  <Ionicons
+    name={focused ? active : inactive}
+    size={24}
+    color={focused ? colors.primary : '#9CA3AF'}
+  />
+);
+
 const AdminTabs = () => {
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarShowLabel: false,
+        tabBarShowLabel: true,
+        tabBarLabelPosition: 'below-icon',
         tabBarStyle: styles.tabBar,
+        tabBarLabelStyle: styles.tabLabel,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: '#9CA3AF',
       }}
     >
-      <Tab.Screen 
-        name="HomeAdmin" 
-        component={AdminDashboard} 
+      <Tab.Screen
+        name="HomeAdmin"
+        component={AdminDashboard}
         options={{
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} size={26} color={focused ? '#064E3B' : '#9CA3AF'} />
-          ),
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ focused }) => adminTabIcon(focused, 'home', 'home-outline'),
         }}
       />
-      <Tab.Screen 
-        name="UsersAdmin" 
-        component={ManajemenUserScreen} 
+      <Tab.Screen
+        name="UsersAdmin"
+        component={ManajemenUserScreen}
         options={{
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'people' : 'people-outline'} size={26} color={focused ? '#064E3B' : '#9CA3AF'} />
-          ),
+          tabBarLabel: 'Users',
+          tabBarIcon: ({ focused }) => adminTabIcon(focused, 'people', 'people-outline'),
         }}
       />
-      <Tab.Screen 
-        name="ActionAdmin" 
-        component={TambahMenuScreen} 
+      <Tab.Screen
+        name="DataAdmin"
+        component={TambahMenuScreen}
         options={{
-          tabBarButton: (props) => (
-            <TouchableOpacity {...props} activeOpacity={0.9}>
-              <View style={styles.floatingButtonContainer}>
-                <View style={[styles.floatingButton, { backgroundColor: '#064E3B', shadowColor: '#064E3B' }]}>
-                  <Ionicons name="add" size={32} color="#FFF" />
-                </View>
-              </View>
-            </TouchableOpacity>
-          ),
+          tabBarLabel: 'Data',
+          tabBarIcon: ({ focused }) => adminTabIcon(focused, 'folder', 'folder-outline'),
         }}
       />
-      <Tab.Screen 
-        name="MatkulAdmin" 
-        component={ManajemenMatkulScreen} 
+      <Tab.Screen
+        name="MatkulAdmin"
+        component={ManajemenMatkulScreen}
         options={{
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'library' : 'library-outline'} size={26} color={focused ? '#064E3B' : '#9CA3AF'} />
-          ),
+          tabBarLabel: 'Sks',
+          tabBarIcon: ({ focused }) => adminTabIcon(focused, 'school', 'school-outline'),
         }}
       />
-      <Tab.Screen 
-        name="ProfileAdmin" 
-        component={ProfileScreen} 
+      <Tab.Screen
+        name="ProfileAdmin"
+        component={ProfileScreen}
         options={{
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'settings' : 'settings-outline'} size={26} color={focused ? '#064E3B' : '#9CA3AF'} />
-          ),
+          tabBarLabel: 'Profile',
+          tabBarIcon: ({ focused }) => adminTabIcon(focused, 'person', 'person-outline'),
         }}
       />
     </Tab.Navigator>
@@ -234,24 +261,42 @@ const AdminTabs = () => {
 };
 
 const AppNavigator = () => {
-  const { user } = useSupabase();
+  const { user, loading } = useSupabase();
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FAFAFA' }}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
 
   return (
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!user ? (
-          <Stack.Screen name="Login" component={LoginScreen} />
+          <>
+            <Stack.Screen name="Login" component={LoginScreen} />
+            <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+            <Stack.Screen name="OtpVerify" component={OtpVerifyScreen} />
+            <Stack.Screen name="NewPassword" component={NewPasswordScreen} />
+          </>
         ) : (
           <>
             {user.role === 'mahasiswa' && (
               <>
                 <Stack.Screen name="StudentMain" component={StudentTabs} />
-                <Stack.Screen name="AbsensiStudent" component={AbsensiScreen} />
-                <Stack.Screen name="HistoriStudent" component={MahasiswaHistoriScreen} />
+                <Stack.Screen name="TugasMahasiswa" component={TugasScreen} />
+                <Stack.Screen name="JadwalMahasiswa" component={JadwalScreen} />
+                <Stack.Screen name="NotifikasiMahasiswa" component={NotifikasiScreen} />
               </>
             )}
             {user.role === 'dosen' && (
-              <Stack.Screen name="LecturerMain" component={LecturerTabs} />
+              <>
+                <Stack.Screen name="LecturerMain" component={LecturerTabs} />
+                <Stack.Screen name="PenilaianDosenStack" component={PenilaianScreen} />
+                <Stack.Screen name="RekapAbsensiDosen" component={RekapAbsensiScreen} />
+              </>
             )}
             {user.role === 'admin' && (
               <>
@@ -261,9 +306,12 @@ const AppNavigator = () => {
                 <Stack.Screen name="TambahMatkulAdmin" component={TambahMatkulScreen} />
                 <Stack.Screen name="ManajemenMahasiswaAdmin" component={ManajemenMahasiswaScreen} />
                 <Stack.Screen name="ManajemenMatkulAdmin" component={ManajemenMatkulScreen} />
-                <Stack.Screen name="PenempatanKelasAdmin" component={PenempatanKelasScreen} />
-                <Stack.Screen name="PenugasanDosenAdmin" component={PenugasanDosenScreen} />
+                <Stack.Screen name="ManajemenDosenAdmin" component={ManajemenDosenScreen} />
+
                 <Stack.Screen name="PengumumanAdmin" component={PengumumanScreen} />
+                <Stack.Screen name="ManajemenKelasAdmin" component={ManajemenKelasScreen} />
+                <Stack.Screen name="ManajemenJadwalAdmin" component={ManajemenJadwalScreen} />
+                <Stack.Screen name="ManajemenBannerAdmin" component={ManajemenBannerScreen} />
               </>
             )}
           </>
@@ -274,28 +322,36 @@ const AppNavigator = () => {
 };
 
 const styles = StyleSheet.create({
+  tabBarWeb: {
+    position: 'relative' as const,
+    zIndex: 10,
+  },
   tabBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     elevation: 0,
     backgroundColor: '#ffffff',
     borderTopWidth: 0,
-    height: Platform.OS === 'ios' ? 85 : 70,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
+    height: Platform.OS === 'ios' ? 90 : Platform.OS === 'web' ? 80 : 75,
+    paddingBottom: Platform.OS === 'ios' ? 24 : Platform.OS === 'web' ? 12 : 10,
+    paddingTop: 10,
+    ...(Platform.OS === 'web'
+      ? ({ boxShadow: '0 -4px 20px rgba(0,0,0,0.06)' } as object)
+      : {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: -4 },
+          shadowOpacity: 0.08,
+          shadowRadius: 15,
+        }),
+  },
+  tabLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 4,
   },
   floatingButtonContainer: {
-    top: -25,
+    top: -24,
     justifyContent: 'center',
     alignItems: 'center',
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: '#F0FDF4', // Mengikuti background untuk membuat efek cut-out palsu
+    width: 72,
   },
   floatingButton: {
     width: 60,
@@ -304,12 +360,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.4,
-    shadowRadius: 5,
-    elevation: 5,
-  }
+    marginBottom: 6,
+    ...(Platform.OS === 'web'
+      ? ({ boxShadow: `0 8px 20px ${colors.primary}66` } as object)
+      : {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.5,
+          shadowRadius: 8,
+          elevation: 8,
+        }),
+  },
+  floatingLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.primary,
+    textAlign: 'center',
+  },
 });
 
 export default AppNavigator;
