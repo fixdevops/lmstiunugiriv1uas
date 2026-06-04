@@ -1,9 +1,9 @@
-import { Dimensions, Platform } from 'react-native';
+import { Dimensions, Platform, PixelRatio } from 'react-native';
 
-/** Lebar maksimal konten untuk desktop (> 1024px) */
+/** Lebar maksimal konten untuk desktop web (> 1024px) */
 export const MAX_WIDTH = 480;
 
-const screenWidth = Dimensions.get('window').width;
+const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
 /**
  * Hanya layar desktop (> 1024px di web) yang dianggap "wide screen".
@@ -11,7 +11,38 @@ const screenWidth = Dimensions.get('window').width;
  */
 export const isWideScreen = Platform.OS === 'web' && screenWidth > 1024;
 
-/** Lebar konten aktual — dibatasi MAX_WIDTH hanya di desktop */
+/**
+ * Deteksi tablet: lebar >= 600dp (ukuran standar Android tablet, termasuk 10 inch)
+ * Ini berlaku untuk native (Android/iOS), bukan web.
+ */
+export const isTablet = Platform.OS !== 'web' && screenWidth >= 600;
+
+/**
+ * Skala font berdasarkan ukuran layar.
+ * - Mobile (< 600dp): skala 1.0
+ * - Tablet (>= 600dp): skala 1.25 agar teks tidak terlalu kecil di layar besar
+ */
+export const fontScale = isTablet ? 1.25 : 1.0;
+
+/**
+ * Helper untuk font size yang responsive.
+ * Gunakan: rs(14) → 14 di HP, 17.5 di tablet
+ */
+export const rs = (size: number): number => Math.round(size * fontScale);
+
+/**
+ * Skala spacing/padding untuk tablet.
+ * Tablet dapat padding lebih besar agar tidak terlalu rapat.
+ */
+export const spacingScale = isTablet ? 1.3 : 1.0;
+
+/**
+ * Helper untuk spacing yang responsive.
+ * Gunakan: sp(16) → 16 di HP, 20.8 di tablet
+ */
+export const sp = (size: number): number => Math.round(size * spacingScale);
+
+/** Lebar konten aktual — dibatasi MAX_WIDTH hanya di desktop web */
 export const CONTENT_WIDTH = isWideScreen ? MAX_WIDTH : screenWidth;
 
 /**

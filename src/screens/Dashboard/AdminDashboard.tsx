@@ -7,7 +7,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSupabase } from '../../context/SupabaseContext';
 import { fetchKelas, fetchMatkul, fetchProfilesByRole } from '../../services/lmsApi';
 import { useRealtimeRefresh } from '../../hooks/useRealtimeRefresh';
-import { outerContainerStyle, innerContainerStyle } from '../../utils/responsive';
+import { outerContainerStyle, innerContainerStyle, rs, sp } from '../../utils/responsive';
 import AdminScreenHeader from '../../components/AdminScreenHeader';
 
 const PRIMARY = '#10B981';
@@ -117,12 +117,12 @@ const AdminDashboard = ({ navigation }: any) => {
 };
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 100 },
+  content: { padding: sp(16), paddingBottom: 100 },
 
   // ── Section title ────────────────────────────────────────────────────────
   sectionTitle: {
-    fontSize: 13, fontWeight: '600', color: '#475569',
-    marginBottom: 10,
+    fontSize: rs(13), fontWeight: '600', color: '#475569',
+    marginBottom: sp(10),
   },
 
   // ── Stats Card ───────────────────────────────────────────────────────────
@@ -132,10 +132,10 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#EBEBEB',
     marginBottom: 4,
   },
-  statItem: { flex: 1, alignItems: 'center', paddingVertical: 16 },
-  statValue: { fontSize: 20, fontWeight: '700', color: '#0F172A', marginBottom: 4 },
-  statLabel: { fontSize: 9, color: '#94A3B8', fontWeight: '600', textAlign: 'center' },
-  statDivider: { width: 1, backgroundColor: '#F1F5F9', marginVertical: 12 },
+  statItem: { flex: 1, alignItems: 'center', paddingVertical: sp(16) },
+  statValue: { fontSize: rs(20), fontWeight: '700', color: '#0F172A', marginBottom: 4 },
+  statLabel: { fontSize: rs(9), color: '#94A3B8', fontWeight: '600', textAlign: 'center' },
+  statDivider: { width: 1, backgroundColor: '#F1F5F9', marginVertical: sp(12) },
 
   // ── Menu Card ────────────────────────────────────────────────────────────
   menuCard: {
@@ -145,12 +145,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'stretch',
     backgroundColor: '#FFF',
     borderWidth: 1, borderColor: '#EBEBEB',
-    minHeight: 52,
+    minHeight: sp(52),
     overflow: 'hidden',
   },
-  menuStripe: { width: 5, backgroundColor: PRIMARY, marginRight: 16 },
-  menuText: { flex: 1, fontSize: 14, fontWeight: '600', color: '#1E293B', alignSelf: 'center' },
-  menuArrow: { fontSize: 18, color: '#94A3B8', fontWeight: '300', alignSelf: 'center', paddingRight: 16 },
+  menuStripe: { width: 5, backgroundColor: PRIMARY, marginRight: sp(16) },
+  menuText: { flex: 1, fontSize: rs(14), fontWeight: '600', color: '#1E293B', alignSelf: 'center' },
+  menuArrow: { fontSize: rs(18), color: '#94A3B8', fontWeight: '300', alignSelf: 'center', paddingRight: sp(16) },
 });
 
 export default AdminDashboard;

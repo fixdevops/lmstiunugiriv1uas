@@ -10,7 +10,7 @@ import { fetchKelas, fetchTugas, fetchMatkul, fetchBannerAktif, fetchPengumpulan
 import { fetchUnreadPengumumanCount } from '../../services/pengumumanApi';
 import { fetchUnviewedTugasCount } from '../../services/tugasApi';
 import { useRealtimeRefresh } from '../../hooks/useRealtimeRefresh';
-import { MAX_WIDTH, CONTENT_WIDTH, isWideScreen, outerContainerStyle, innerContainerStyle } from '../../utils/responsive';
+import { MAX_WIDTH, CONTENT_WIDTH, isWideScreen, outerContainerStyle, innerContainerStyle, rs, sp, isTablet } from '../../utils/responsive';
 import { formatTenggatWaktu, parseTenggatWaktu } from '../../utils/tenggatWaktu';
 import type { Kelas, Tugas, Matkul } from '../../types';
 import type { Banner } from '../../services/bannerApi';
@@ -350,23 +350,23 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'ios' ? 50 : 50,
-    paddingBottom: 16,
+    paddingHorizontal: sp(20),
+    paddingTop: Platform.OS === 'ios' ? sp(50) : sp(50),
+    paddingBottom: sp(16),
     backgroundColor: '#FFF',
   },
   avatarCircle: {
-    width: 52, height: 52, borderRadius: 26,
+    width: sp(52), height: sp(52), borderRadius: sp(26),
     backgroundColor: '#ECFDF5',
     justifyContent: 'center', alignItems: 'center',
     borderWidth: 2, borderColor: '#A7F3D0',
-    marginRight: 12, overflow: 'hidden',
+    marginRight: sp(12), overflow: 'hidden',
   },
-  avatarImg: { width: 52, height: 52, borderRadius: 26 },
+  avatarImg: { width: sp(52), height: sp(52), borderRadius: sp(26) },
   headerInfo: { flex: 1 },
-  halo: { fontSize: 13, color: '#64748B' },
-  namaUser: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginTop: 1 },
-  nimKelas: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  halo: { fontSize: rs(13), color: '#64748B' },
+  namaUser: { fontSize: rs(16), fontWeight: '800', color: '#0F172A', marginTop: 1 },
+  nimKelas: { fontSize: rs(12), color: '#64748B', marginTop: 2 },
   notifBtn: { padding: 6, position: 'relative' },
   notifBadge: {
     position: 'absolute', top: 4, right: 4,
@@ -374,19 +374,18 @@ const styles = StyleSheet.create({
     minWidth: 16, height: 16,
     justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3,
   },
-  notifBadgeText: { fontSize: 9, fontWeight: '800', color: '#FFF' },
+  notifBadgeText: { fontSize: rs(9), fontWeight: '800', color: '#FFF' },
 
   // ── Banner ───────────────────────────────────────────────────────────────
   bannerContainer: {
-    marginHorizontal: 20,
-    marginTop: 16,
+    marginHorizontal: sp(20),
+    marginTop: sp(16),
     marginBottom: 4,
     overflow: 'hidden',
   },
   bannerSlide: {
     width: BANNER_WIDTH,
     height: BANNER_WIDTH * 0.42,
-    // borderRadius: 16,
     overflow: 'hidden',
   },
   bannerImage: {
@@ -413,22 +412,22 @@ const styles = StyleSheet.create({
   menuRow: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    paddingHorizontal: 10,
-    paddingVertical: 20,
+    paddingHorizontal: sp(10),
+    paddingVertical: sp(20),
     backgroundColor: '#FFF',
-    marginTop: 12,
+    marginTop: sp(12),
     marginHorizontal: 0,
   },
   menuItem: { alignItems: 'center', flex: 1 },
   menuIconBox: {
-    width: 64, height: 64,
-    borderRadius: 32,
+    width: sp(64), height: sp(64),
+    borderRadius: sp(32),
     backgroundColor: '#F1F5F9',
     justifyContent: 'center', alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: sp(8),
     position: 'relative',
   },
-  menuIcon: { width: 75, height: 75 },
+  menuIcon: { width: sp(75), height: sp(75) },
   menuBadge: {
     position: 'absolute', top: 0, right: 0,
     backgroundColor: '#EF4444', borderRadius: 99,
@@ -436,44 +435,44 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center', paddingHorizontal: 4,
     borderWidth: 2, borderColor: '#FFF',
   },
-  menuBadgeText: { fontSize: 9, fontWeight: '800', color: '#FFF' },
-  menuLabel: { fontSize: 12, fontWeight: '600', color: '#1E293B', textAlign: 'center' },
+  menuBadgeText: { fontSize: rs(9), fontWeight: '800', color: '#FFF' },
+  menuLabel: { fontSize: rs(12), fontWeight: '600', color: '#1E293B', textAlign: 'center' },
 
   // ── Tugas Terbaru ────────────────────────────────────────────────────────
   sectionRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 20, marginTop: 8, marginBottom: 12,
+    paddingHorizontal: sp(20), marginTop: sp(8), marginBottom: sp(12),
   },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#0F172A' },
-  lihatSemua: { fontSize: 13, fontWeight: '600', color: '#10B981' },
+  sectionTitle: { fontSize: rs(17), fontWeight: '700', color: '#0F172A' },
+  lihatSemua: { fontSize: rs(13), fontWeight: '600', color: '#10B981' },
 
   emptyTugas: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#FFF', padding: 16,
-    marginHorizontal: 20, marginBottom: 10,
+    backgroundColor: '#FFF', padding: sp(16),
+    marginHorizontal: sp(20), marginBottom: 10,
     borderWidth: 1, borderColor: '#E2E8F0',
   },
-  emptyTugasText: { fontSize: 13, color: '#94A3B8' },
+  emptyTugasText: { fontSize: rs(13), color: '#94A3B8' },
 
   tugasCard: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: '#FFF',
-    marginHorizontal: 20, marginBottom: 10,
+    marginHorizontal: sp(20), marginBottom: 10,
     overflow: 'hidden',
     shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04, shadowRadius: 4, elevation: 1,
   },
   tugasStripe: { width: 5, alignSelf: 'stretch' },
-  tugasBody: { flex: 1, paddingVertical: 14, paddingHorizontal: 12 },
-  tugasJudul: { fontSize: 14, fontWeight: '700', color: '#0F172A', marginBottom: 3 },
-  tugasMatkul: { fontSize: 12, color: '#64748B', marginBottom: 2 },
-  tugasDeskripsi: { fontSize: 11, color: '#475569', marginBottom: 4 },
-  tugasDeadline: { fontSize: 11, fontWeight: '600' },
+  tugasBody: { flex: 1, paddingVertical: sp(14), paddingHorizontal: sp(12) },
+  tugasJudul: { fontSize: rs(14), fontWeight: '700', color: '#0F172A', marginBottom: 3 },
+  tugasMatkul: { fontSize: rs(12), color: '#64748B', marginBottom: 2 },
+  tugasDeskripsi: { fontSize: rs(11), color: '#475569', marginBottom: 4 },
+  tugasDeadline: { fontSize: rs(11), fontWeight: '600' },
   tugasStatusBadge: {
-    marginRight: 12, paddingHorizontal: 10, paddingVertical: 5,
+    marginRight: sp(12), paddingHorizontal: sp(10), paddingVertical: sp(5),
     borderRadius: 8,
   },
-  tugasStatusText: { fontSize: 10, fontWeight: '700' },
+  tugasStatusText: { fontSize: rs(10), fontWeight: '700' },
 });
 
 export default StudentDashboard;
